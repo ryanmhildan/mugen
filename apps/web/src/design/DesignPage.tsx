@@ -13,6 +13,7 @@ import {
   MenuSeparator,
   Popover,
   Logo,
+  Frost,
   Snowfall,
   ProviderMark,
   Segmented,
@@ -168,6 +169,9 @@ export function DesignPage() {
         <div className="ds-snow">
           <div className="ds-snow__bar composer-shell">
             <Snowfall pile className="composer-snow" />
+            <div className="ds-snow__box composer">
+              <Frost className="composer-frost" />
+            </div>
           </div>
         </div>
       </Section>

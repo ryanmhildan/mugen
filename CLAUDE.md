@@ -223,9 +223,13 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   attach and model on the left, access and send on the right. The new-thread
   screen shows the mark and a question in the middle and the composer at the
   bottom. In Winter, `Snowfall` (a canvas) falls in a strip above the
-  composer and, with `pile`, lands on its top edge as a drift that settles
-  (`--snow`, `--snow-pile`); the bar gets frost (`--frost*` gradients and ice
-  streaks). Snow is a switch in Appearance, hides while a card or the
+  composer and, with `pile`, lands on its top edge as a thin drift that
+  settles (`--snow`, `--snow-pile`). The canvas reaches `--snow-corner` (the
+  shell's radius) into the shell, so the drift stays on the flat top and
+  follows the rounded corners only a little way down. The bar gets frost:
+  `Frost` (a still canvas: speckles and needles growing from the right and
+  top-right edges, `--frost-crystal`) under the message box's content, plus
+  `--frost*` gradients and a brighter top rim. Snow is a switch in Appearance, hides while a card or the
   @-menu sits above the composer, and never runs when the system asks for
   reduced motion. Model and flow pickers open to the right of their trigger.
 - Provider marks are the vendors' own logos (`design/marks/*.svg`, from

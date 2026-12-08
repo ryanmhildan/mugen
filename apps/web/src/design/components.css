@@ -437,8 +437,9 @@ a.ui-icon-btn {
   color: var(--text-faint);
 }
 
-/* Snowfall */
-.ui-snowfall {
+/* Snowfall, Frost */
+.ui-snowfall,
+.ui-frost {
   position: absolute;
   inset: 0;
   width: 100%;

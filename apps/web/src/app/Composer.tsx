@@ -4,7 +4,7 @@ import { IMAGE_TYPES, type Effort, type PermissionMode, type ProviderId } from "
 import type { DraftImages } from "./draftImages.ts";
 import { splitPath, type MentionSource } from "./mention.ts";
 import { useMentions } from "./useMentions.ts";
-import { IconButton, Snowfall } from "../design/components.tsx";
+import { Frost, IconButton, Snowfall } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
 import { isSendKey, usePrefs } from "./prefs.ts";
 
@@ -45,7 +45,8 @@ export function Composer(props: {
   const mention = useMentions(props.mentions, props.draft, props.onDraft, area);
   const listId = useId();
   // Winter: snow falls onto the chat bar, unless a card above it needs the room.
-  const snowing = style === "winter" && snowfall === "on" && !props.above && !mention.open;
+  const frosted = style === "winter";
+  const snowing = frosted && snowfall === "on" && !props.above && !mention.open;
 
   const files = (list: DataTransfer | null) => Array.from(list?.files ?? []);
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -125,6 +126,7 @@ export function Composer(props: {
         onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
         onDrop={onDrop}
       >
+        {frosted && <Frost className="composer-frost" />}
         {hasImages && attach && (
           <ul className="composer-images" aria-label="Attached images">
             {attach.images.map((img) => (

@@ -122,6 +122,11 @@
   background: var(--bg-panel);
 }
 .ds-snow__bar {
+  display: grid;
   width: 100%;
-  height: 56px;
+  height: 96px;
+  padding-top: var(--space-6);
+}
+.ds-snow__box {
+  margin-top: 0;
 }

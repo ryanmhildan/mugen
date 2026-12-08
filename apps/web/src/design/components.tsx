@@ -280,11 +280,32 @@ export function DiffView(props: { path: string; oldText: string | null; newText:
   );
 }
 
+/** A small seeded random, so a texture comes out the same on every redraw. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A length custom property in px, read from an element's computed style. */
+function cssPx(style: CSSStyleDeclaration, name: string) {
+  const value = parseFloat(style.getPropertyValue(name));
+  return Number.isFinite(value) ? value : 0;
+}
+
 /**
  * Snow falling in its own box (place it with a class). With `pile`, flakes
- * that reach the bottom stay there and build a drift along it, which slowly
- * settles so it never grows past a few pixels. Colors come from --snow and
- * --snow-pile. Draws nothing when the system asks for reduced motion.
+ * land on a rounded edge `--snow-corner` px above the bottom of the box (the
+ * top of what the box sits on, with corners of that radius) and lie there as a
+ * thin drift. The drift stays on the flat part and thins out where the corners
+ * curve down, and it slowly settles so it never grows past a few pixels.
+ * Colors come from --snow, --snow-pile and --snow-pile-edge. Draws nothing
+ * when the system asks for reduced motion.
  */
 export function Snowfall({ density = 1, pile = false, className }: { density?: number; pile?: boolean; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -296,11 +317,14 @@ export function Snowfall({ density = 1, pile = false, className }: { density?: n
 
     type Flake = { x: number; y: number; r: number; speed: number; sway: number; phase: number };
     const COLUMN = 2;
-    const MAX_PILE = 12;
+    const MAX_PILE = 6;
     let flakes: Flake[] = [];
     let drift = new Float32Array(0);
+    let room = new Float32Array(0);
+    let surface = new Float32Array(0);
     let width = 0;
     let height = 0;
+    let corner = 0;
     let flakeColor = "";
     let pileColor = "";
     let pileEdge = "";
@@ -315,7 +339,7 @@ export function Snowfall({ density = 1, pile = false, className }: { density?: n
       const r = 0.6 + Math.random() ** 2 * 1.8;
       return {
         x: Math.random() * width,
-        y: anywhere ? Math.random() * height : -4,
+        y: anywhere ? Math.random() * (height - corner) : -4,
         r,
         // Bigger flakes are nearer, so they fall faster.
         speed: 14 + r * 12 + Math.random() * 10,
@@ -323,8 +347,6 @@ export function Snowfall({ density = 1, pile = false, className }: { density?: n
         phase: Math.random() * Math.PI * 2,
       };
     };
-    // The drift thins out toward the rounded ends of what it lies on.
-    const taper = (x: number) => Math.min(1, x / 28, (width - x) / 28);
     const resize = () => {
       const ratio = window.devicePixelRatio || 1;
       width = el.clientWidth;
@@ -333,14 +355,26 @@ export function Snowfall({ density = 1, pile = false, className }: { density?: n
       el.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       readColors();
-      const count = Math.min(220, Math.round(((width * height) / 3500) * density));
+      corner = pile ? Math.min(cssPx(getComputedStyle(el), "--snow-corner"), width / 2, height) : 0;
+      const count = Math.min(220, Math.round(((width * (height - corner)) / 3500) * density));
       flakes = Array.from({ length: count }, () => make(true));
+
+      const columns = Math.ceil(width / COLUMN) + 1;
       const old = drift;
-      drift = new Float32Array(Math.ceil(width / COLUMN) + 1);
-      for (let i = 0; i < drift.length; i++) {
+      drift = new Float32Array(columns);
+      room = new Float32Array(columns);
+      surface = new Float32Array(columns);
+      for (let i = 0; i < columns; i++) {
+        const x = Math.min(width, i * COLUMN);
+        // How far into a rounded corner this column is: 0 on the flat top, 1 at the side.
+        const inside = corner > 0 ? Math.max(0, corner - x, x - (width - corner)) / corner : 0;
+        const dx = inside * corner;
+        surface[i] = height - corner + (corner - Math.sqrt(corner * corner - dx * dx));
+        // Snow holds on the flat top and only a little way down the curve.
+        room[i] = MAX_PILE * Math.sqrt(Math.max(0, 1 - (inside / 0.5) ** 2));
         // A light cover to start with, so the drift is there from the first frame.
-        const start = MAX_PILE * (0.62 + 0.22 * Math.sin(i * 0.21) * Math.sin(i * 0.047));
-        drift[i] = old[i] ?? start * Math.max(0, taper(i * COLUMN));
+        const start = room[i]! * (0.7 + 0.12 * Math.sin(i * 0.21) * Math.sin(i * 0.047));
+        drift[i] = Math.min(room[i]!, old[i] ?? start);
       }
     };
     resize();
@@ -355,11 +389,14 @@ export function Snowfall({ density = 1, pile = false, className }: { density?: n
       for (let d = -4; d <= 4; d++) {
         const i = center + d;
         if (i < 0 || i >= drift.length) continue;
-        const room = MAX_PILE * Math.max(0, taper(i * COLUMN));
-        drift[i] = Math.min(room, drift[i]! + r * 0.8 * Math.exp(-(d * d) / 6));
+        drift[i] = Math.min(room[i]!, drift[i]! + r * 0.5 * Math.exp(-(d * d) / 6));
       }
     };
-    const groundAt = (x: number) => height - (pile ? (drift[Math.round(x / COLUMN)] ?? 0) : -8);
+    const groundAt = (x: number) => {
+      if (!pile) return height + 8;
+      const i = Math.round(x / COLUMN);
+      return (surface[i] ?? height) - (drift[i] ?? 0);
+    };
 
     let frame = 0;
     let last = performance.now();
@@ -388,22 +425,28 @@ export function Snowfall({ density = 1, pile = false, className }: { density?: n
       }
 
       if (pile && drift.length > 1) {
-        // Settle: the drift smooths out and slowly sinks, so it stays a drift.
+        // Settle: the drift smooths out and slowly sinks, so it stays a thin rim.
         const next = new Float32Array(drift.length);
         for (let i = 0; i < drift.length; i++) {
           const left = drift[i - 1] ?? drift[i]!;
           const right = drift[i + 1] ?? drift[i]!;
-          next[i] = Math.max(0, drift[i]! * 0.96 + (left + right) * 0.02 - dt * 0.06);
+          next[i] = Math.min(room[i]!, Math.max(0, drift[i]! * 0.96 + (left + right) * 0.02 - dt * 0.08));
         }
         drift = next;
+        const at = (i: number) => Math.min(width, i * COLUMN);
         ctx.globalAlpha = 1;
         ctx.beginPath();
-        ctx.moveTo(0, height);
-        for (let i = 0; i < drift.length; i++) ctx.lineTo(i * COLUMN, height - drift[i]!);
-        ctx.lineTo(width, height);
+        // The top of the drift, then back along the edge it lies on.
+        for (let i = 0; i < drift.length; i++) ctx.lineTo(at(i), surface[i]! - drift[i]!);
+        for (let i = drift.length - 1; i >= 0; i--) ctx.lineTo(at(i), surface[i]! + 1);
         ctx.closePath();
         ctx.fillStyle = pileColor;
         ctx.fill();
+        ctx.beginPath();
+        for (let i = 0; i < drift.length; i++) {
+          if (drift[i]! > 0.4) ctx.lineTo(at(i), surface[i]! - drift[i]!);
+          else ctx.moveTo(at(i), surface[i]!);
+        }
         ctx.strokeStyle = pileEdge;
         ctx.lineWidth = 1;
         ctx.stroke();
@@ -419,4 +462,104 @@ export function Snowfall({ density = 1, pile = false, className }: { density?: n
   }, [density, pile]);
 
   return <canvas ref={canvas} className={className ? `ui-snowfall ${className}` : "ui-snowfall"} aria-hidden />;
+}
+
+/**
+ * Frost on a surface: a still texture of ice speckles and fine crystals that
+ * grow in from the right edge and the right part of the top edge, with a
+ * little rime in the bottom-left corner. It fills its parent (which needs
+ * `position: relative` and, to keep the frost under the content,
+ * `isolation: isolate`). Color from --frost-crystal. It never moves, so it
+ * also draws when the system asks for reduced motion.
+ */
+export function Frost({ className }: { className?: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const el = canvas.current;
+    const ctx = el?.getContext("2d");
+    if (!el || !ctx) return;
+
+    const paint = () => {
+      const ratio = window.devicePixelRatio || 1;
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      el.width = Math.round(width * ratio);
+      el.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      if (!width || !height) return;
+      ctx.fillStyle = ctx.strokeStyle = getComputedStyle(el).getPropertyValue("--frost-crystal").trim() || "white";
+      const random = seeded(7);
+
+      // Speckles: thick at the right edge, thinning out to the left.
+      const density = (x: number, y: number) => {
+        const fromRight = (width - x) / width;
+        const fromTop = y / height;
+        const right = 0.95 * Math.exp(-fromRight / 0.08) + 0.4 * Math.exp(-fromRight / 0.3);
+        const top = 0.45 * Math.exp(-fromTop / 0.18) * Math.exp(-fromRight / 0.35);
+        const rime = 0.5 * Math.exp(-(x / width) / 0.05) * Math.exp(-(1 - fromTop) / 0.35);
+        return Math.min(1, right + top + rime);
+      };
+      const speckles = Math.round((width * height) / 14);
+      for (let n = 0; n < speckles; n++) {
+        const x = random() * width;
+        const y = random() * height;
+        const d = density(x, y);
+        if (random() > d) continue;
+        ctx.globalAlpha = 0.2 + 0.6 * random() * d;
+        const r = 0.35 + random() * 0.65;
+        ctx.fillRect(x, y, r * 2, r * 2);
+      }
+
+      // Crystals: thin needles that grow inward and fork once or twice.
+      const needle = (x: number, y: number, angle: number, length: number, alpha: number, depth: number) => {
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        let px = x;
+        let py = y;
+        const steps = Math.max(2, Math.round(length / 5));
+        for (let s = 1; s <= steps; s++) {
+          const a = angle + (random() - 0.5) * 0.25;
+          px += (Math.cos(a) * length) / steps;
+          py += (Math.sin(a) * length) / steps;
+          ctx.lineTo(px, py);
+          if (depth > 0 && random() < 0.18) {
+            const side = random() < 0.5 ? -1 : 1;
+            ctx.stroke();
+            needle(px, py, angle + side * (0.5 + random() * 0.4), length * (0.2 + random() * 0.25), alpha * 0.8, depth - 1);
+            ctx.globalAlpha = alpha;
+            ctx.lineWidth = 0.6;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+          }
+        }
+        ctx.stroke();
+      };
+      const reach = Math.min(height * 0.9, 60);
+      for (let n = 0; n < 34; n++) {
+        // From the right edge, pointing left.
+        needle(width - random() * 3, random() * height, Math.PI + (random() - 0.5) * 1.1, 6 + random() ** 2 * reach, 0.18 + random() * 0.3, 2);
+      }
+      for (let n = 0; n < 30; n++) {
+        // From the top edge on the right, pointing down; denser near the corner.
+        const x = width - (random() ** 1.6) * width * 0.45;
+        needle(x, random() * 2, Math.PI / 2 + (random() - 0.5) * 0.9, 5 + random() ** 2 * reach * 0.6, 0.15 + random() * 0.3, 1);
+      }
+      ctx.globalAlpha = 1;
+    };
+    paint();
+    const observer = new ResizeObserver(paint);
+    observer.observe(el);
+    const themes = new MutationObserver(paint);
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-style"] });
+    return () => {
+      observer.disconnect();
+      themes.disconnect();
+    };
+  }, []);
+
+  return <canvas ref={canvas} className={className ? `ui-frost ${className}` : "ui-frost"} aria-hidden />;
 }
