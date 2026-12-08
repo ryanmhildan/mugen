@@ -55,7 +55,7 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   each other. Merge a thread's commits back with one button, and clean up old
   branches in Settings.
 - **Show, don't describe.** Paste, drop or attach screenshots and other images,
-  and every agent sees them.
+  and every agent sees them. Type `@` to mention a file of the project.
 - **Bring your history.** Import Claude Code sessions and continue them as a
   branch. The original session is never changed.
 - **Made to be used all day.** Dark, light or system theme, accent colors, text
@@ -192,6 +192,7 @@ it).
 - [x] Linux builds (AppImage, .deb) and releases built by GitHub Actions
 - [x] Image attachments for every agent
 - [x] v0.3.0 release: image attachments, first Linux builds
+- [x] Mention files with `@` in the composer
 - [ ] macOS builds
 - [ ] Remote access with authentication
 

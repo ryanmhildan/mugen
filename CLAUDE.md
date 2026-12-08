@@ -94,6 +94,15 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   `image` blocks (`acpPrompt`), Codex as `localImage` paths (`codexInput`).
   The composer (`draftImages.ts`, `images.ts`) takes paste, drop and the
   attach button.
+- @-mentions (`files.ts`, `mention.ts`, `useMentions.ts`): typing `@word`
+  in the composer sends `files.search` for the thread's folder (the chosen
+  folder on the new-thread screen). The server lists files with
+  `git ls-files --cached --others --exclude-standard` (ignored files left
+  out), or walks the folder skipping `node_modules`, `dist` and the like,
+  caches the list for 10 s and ranks it (`rankFiles`: file name, then path,
+  then letters in order). Picking a file writes `@path` (quoted when it has
+  spaces) into the message; agents get it as plain text and open the file
+  themselves.
 - Import (`importer.ts`): lists `~/.claude/projects/<folder>/<id>.jsonl`
   (or `CLAUDE_CONFIG_DIR`) by peeking at the first and last 256 KB, and
   converts a whole file into events: typed user text (without

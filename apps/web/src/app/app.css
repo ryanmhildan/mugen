@@ -1441,3 +1441,23 @@ button.chip[aria-pressed="true"] {
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
+
+/* @-mention menu, above the composer */
+.composer-wrap {
+  position: relative;
+}
+.mention-menu {
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  width: min(100%, var(--mention-width));
+  max-height: var(--mention-height);
+  overflow-y: auto;
+}
+.mention-menu__item[aria-selected="true"] {
+  background: var(--surface-hover);
+}
+.mention-menu__dir {
+  margin-left: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

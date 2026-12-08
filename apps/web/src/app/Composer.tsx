@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowUp, ImagePlus, Square, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowUp, FileText, ImagePlus, Square, X } from "lucide-react";
 import { IMAGE_TYPES, type Effort, type PermissionMode, type ProviderId } from "@mugen/contracts";
 import type { DraftImages } from "./draftImages.ts";
+import { splitPath, type MentionSource } from "./mention.ts";
+import { useMentions } from "./useMentions.ts";
 import { IconButton } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
 import { isSendKey, usePrefs } from "./prefs.ts";
@@ -30,6 +32,8 @@ export function Composer(props: {
   footerStart?: ReactNode;
   /** Images to send with the message; paste, drop or the attach button add them. */
   attach?: DraftImages;
+  /** The folder whose files @ can mention. */
+  mentions?: MentionSource;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -38,6 +42,8 @@ export function Composer(props: {
   const attach = props.attach;
   const hasImages = (attach?.images.length ?? 0) > 0;
   const canSubmit = (props.canSubmit ?? true) && (props.draft.trim().length > 0 || hasImages) && !props.running;
+  const mention = useMentions(props.mentions, props.draft, props.onDraft, area);
+  const listId = useId();
 
   const files = (list: DataTransfer | null) => Array.from(list?.files ?? []);
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -69,6 +75,7 @@ export function Composer(props: {
   }, [props.draft]);
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mention.onKey(e)) return;
     if (isSendKey(e, sendKey) && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (canSubmit) props.onSubmit();
@@ -78,6 +85,33 @@ export function Composer(props: {
   return (
     <div className="composer-wrap">
       {props.above}
+      {mention.open && (
+        <div className="ui-popover mention-menu" id={listId} role="listbox" aria-label="Files">
+          {mention.files.map((path, i) => {
+            const { dir, name } = splitPath(path);
+            return (
+              <button
+                key={path}
+                type="button"
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === mention.active}
+                className="ui-menu-item mention-menu__item"
+                // Keep the focus in the message box.
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => mention.setActive(i)}
+                onClick={() => mention.pick(path)}
+              >
+                <FileText size={14} />
+                <span className="ui-menu-item__label">
+                  {name}
+                  {dir && <span className="mention-menu__dir">{dir}</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div
         className="composer"
         data-dropping={dropping || undefined}
@@ -101,8 +135,17 @@ export function Composer(props: {
         <textarea
           ref={area}
           value={props.draft}
-          onChange={(e) => props.onDraft(e.target.value)}
+          onChange={(e) => {
+            props.onDraft(e.target.value);
+            mention.trackCaret();
+          }}
+          onSelect={mention.trackCaret}
           onKeyDown={onKey}
+          role={props.mentions ? "combobox" : undefined}
+          aria-expanded={props.mentions ? mention.open : undefined}
+          aria-controls={mention.open ? listId : undefined}
+          aria-autocomplete={props.mentions ? "list" : undefined}
+          aria-activedescendant={mention.open ? `${listId}-${mention.active}` : undefined}
           onPaste={onPaste}
           placeholder={props.placeholder ?? "Ask anything"}
           aria-label="Message"

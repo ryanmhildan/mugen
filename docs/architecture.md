@@ -141,6 +141,11 @@ WebP, at most 4 of 5 MB each), stored in `<MUGEN_HOME>/attachments/<thread>/`
 and served back at `/attachments/<thread>/<id>`. The event keeps only their
 ids and names. A handoff mentions them as `[image: name]`.
 
+File mentions need no protocol at all. Typing `@` in the composer asks the
+server for the folder's files (git's list without ignored files, or a walk
+of the folder), and picking one writes `@path` into the message. Every agent
+reads the path as text and opens the file with its own tools.
+
 Events are append-only rows with a sequence number. Fields were added over
 time (`tool`, `paths`, `diffs`), so readers treat them as optional and old
 threads still render.

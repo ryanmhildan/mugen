@@ -19,6 +19,7 @@ import { Sidebar } from "./app/Sidebar.tsx";
 import { Composer } from "./app/Composer.tsx";
 import { useDraftImages } from "./app/draftImages.ts";
 import { toUploads } from "./app/images.ts";
+import type { MentionSource } from "./app/mention.ts";
 import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials, relativePaths, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
@@ -223,6 +224,7 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             leading={leading}
             git={state.git[active.id]}
             gitFiles={state.gitFiles}
+            fileSearch={state.fileSearch}
             onArchive={() => {
               send({ t: "thread.archive", threadId: active.id, archived: true });
               setActiveId(null);
@@ -234,6 +236,8 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             leading={leading}
             folders={state.folders}
             onAskFolder={askFolder}
+            fileSearch={state.fileSearch}
+            onSearchFiles={(cwd, query) => send({ t: "files.search", cwd, query })}
             onStart={(input) => {
               localStorage.setItem(LAST_CWD, input.cwd);
               setPending({ text: input.text, images: input.images });
@@ -281,6 +285,8 @@ function NewThreadScreen(props: {
   leading: ReactNode;
   folders: Record<string, { repo: boolean; branch: string | null }>;
   onAskFolder: (cwd: string) => void;
+  fileSearch: MentionSource["result"];
+  onSearchFiles: (cwd: string, query: string) => void;
   onStart: (input: {
     cwd: string;
     model: string;
@@ -374,6 +380,11 @@ function NewThreadScreen(props: {
             attach.clear();
           }}
           attach={attach}
+          mentions={
+            cwd.trim()
+              ? { cwd: cwd.trim(), search: (q) => props.onSearchFiles(cwd.trim(), q), result: props.fileSearch }
+              : undefined
+          }
           footerStart={
             <>
               <FolderPicker
@@ -485,6 +496,7 @@ function ThreadScreen(props: {
   leading: ReactNode;
   git: GitStatus | undefined;
   gitFiles: Record<string, { diff: FileDiff | null; note?: string }>;
+  fileSearch: MentionSource["result"];
   onArchive: () => void;
 }) {
   const { thread, send } = props;
@@ -569,6 +581,11 @@ function ThreadScreen(props: {
           attach.clear();
         }}
         attach={attach}
+        mentions={{
+          cwd: thread.cwd,
+          search: (query) => send({ t: "files.search", cwd: thread.cwd, query }),
+          result: props.fileSearch,
+        }}
         model={thread.model}
         onModel={(model) => send({ t: "thread.update", threadId: thread.id, model })}
         effort={thread.effort}

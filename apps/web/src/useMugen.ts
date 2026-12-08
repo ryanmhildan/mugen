@@ -35,6 +35,8 @@ interface State {
   folders: Record<string, { repo: boolean; branch: string | null }>;
   /** Branches Mugen made for threads, for Settings → Worktrees; null until asked for. */
   worktrees: MugenWorktree[] | null;
+  /** The answer to the latest @-mention search. */
+  fileSearch: { cwd: string; query: string; files: string[] } | null;
 }
 
 type Action =
@@ -59,6 +61,7 @@ const initial: State = {
   serverInfo: null,
   folders: {},
   worktrees: null,
+  fileSearch: null,
 };
 
 export const gitKey = (threadId: string, path: string) => `${threadId}::${path}`;
@@ -122,6 +125,8 @@ function reducer(state: State, action: Action): State {
       };
     case "server.info":
       return { ...state, serverInfo: msg.info };
+    case "files":
+      return { ...state, fileSearch: { cwd: msg.cwd, query: msg.query, files: msg.files } };
     case "folder.info":
       return { ...state, folders: { ...state.folders, [msg.cwd]: { repo: msg.repo, branch: msg.branch } } };
     case "worktrees":

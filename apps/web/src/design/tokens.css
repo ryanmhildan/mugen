@@ -107,6 +107,9 @@
   /* Images attached to a message: composer thumbnails, transcript previews. */
   --thumb-size: 64px;
   --image-preview-height: 240px;
+  /* The @-mention file list. */
+  --mention-width: 480px;
+  --mention-height: 320px;
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);

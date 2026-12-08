@@ -344,6 +344,8 @@ export type ClientMessage =
   | { t: "server.info" }
   /** Whether a folder is in a git repository, for the new-thread screen. */
   | { t: "folder.info"; cwd: string }
+  /** Files in a folder whose path matches what was typed after @ in the composer. */
+  | { t: "files.search"; cwd: string; query: string }
   | { t: "turn.send"; threadId: string; text: string; images?: ImageUpload[] }
   | { t: "turn.interrupt"; threadId: string }
   /** Approve the plan: switch to the execute model and build it, with an optional note. */
@@ -394,6 +396,8 @@ export type ServerMessage =
   | { t: "git.file"; threadId: string; path: string; diff: FileDiff | null; note?: string }
   | { t: "server.info"; info: ServerInfo }
   | { t: "folder.info"; cwd: string; repo: boolean; branch: string | null }
+  /** Paths relative to `cwd`, with forward slashes, best match first. */
+  | { t: "files"; cwd: string; query: string; files: string[] }
   | { t: "worktrees"; worktrees: MugenWorktree[] }
   /** Something finished that the user should hear about. */
   | { t: "notice"; message: string }

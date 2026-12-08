@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { lineDiff } from "../src/design/diff.ts";
 import { folderName, initials, relativePaths, relativeTime } from "../src/app/format.ts";
 import { pickImages } from "../src/app/images.ts";
+import { insertMention, mentionAt, splitPath } from "../src/app/mention.ts";
 
 test("lineDiff marks the lines that stayed, left and arrived", () => {
   assert.deepEqual(lineDiff("one\ntwo\nthree\n", "one\n2\nthree\nfour\n"), [
@@ -52,4 +53,28 @@ test("pickImages keeps images Mugen can send and says why others can't go", () =
   const full = pickImages([file("a.png", "image/png"), file("b.png", "image/png")], 3);
   assert.equal(full.accepted.length, 1);
   assert.match(full.note ?? "", /at most 4/);
+});
+
+test("mentionAt finds the @ word at the caret", () => {
+  assert.deepEqual(mentionAt("look at @src/ap", 15), { start: 8, query: "src/ap" });
+  assert.deepEqual(mentionAt("@", 1), { start: 0, query: "" });
+  assert.deepEqual(mentionAt("line\n@app", 9), { start: 5, query: "app" });
+  assert.equal(mentionAt("mail me@example.com", 19), null);
+  assert.equal(mentionAt("@a b", 4), null);
+  assert.equal(mentionAt("@@x", 3), null);
+});
+
+test("insertMention puts the path in place of the word and a space after it", () => {
+  assert.deepEqual(insertMention("look at @ap", { start: 8, query: "ap" }, 11, "src/app.ts"), {
+    text: "look at @src/app.ts ",
+    caret: 20,
+  });
+  // The caret was inside the word: the rest of it goes too.
+  assert.deepEqual(insertMention("@ap.t and more", { start: 0, query: "ap" }, 3, "app.ts"), {
+    text: "@app.ts and more",
+    caret: 8,
+  });
+  assert.equal(insertMention("@my", { start: 0, query: "my" }, 3, "My Docs/a.md").text, '@"My Docs/a.md" ');
+  assert.deepEqual(splitPath("src/app/a.ts"), { dir: "src/app/", name: "a.ts" });
+  assert.deepEqual(splitPath("a.ts"), { dir: "", name: "a.ts" });
 });

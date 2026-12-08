@@ -7,6 +7,7 @@ import { ProviderRegistry } from "./providers/registry.ts";
 import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
 import { serveAttachment } from "./attachments.ts";
+import { folderFiles, rankFiles } from "./files.ts";
 import { discardWorktree, listWorktrees, mergeWorktree, repoInfo, unmergedCount } from "./worktree.ts";
 
 const PORT = Number(process.env.MUGEN_PORT ?? 4870);
@@ -67,6 +68,10 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
         .deleteThread(msg.threadId)
         .then((note) => note && send(ws, { t: "notice", message: `Thread deleted. ${note}` }), fail(ws));
       return;
+    case "files.search":
+      return void folderFiles(msg.cwd)
+        .then((files) => send(ws, { t: "files", cwd: msg.cwd, query: msg.query, files: rankFiles(files, msg.query) }))
+        .catch(() => send(ws, { t: "files", cwd: msg.cwd, query: msg.query, files: [] }));
     case "folder.info":
       void repoInfo(msg.cwd)
         .then((repo) => send(ws, { t: "folder.info", cwd: msg.cwd, repo: repo !== null, branch: repo?.branch ?? null }))
