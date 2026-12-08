@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lineDiff } from "../src/design/diff.ts";
 import { folderName, initials, relativePaths, relativeTime } from "../src/app/format.ts";
+import { pickImages } from "../src/app/images.ts";
 
 test("lineDiff marks the lines that stayed, left and arrived", () => {
   assert.deepEqual(lineDiff("one\ntwo\nthree\n", "one\n2\nthree\nfour\n"), [
@@ -36,4 +37,19 @@ test("folder names, initials and relative times", () => {
   assert.equal(relativeTime("2026-12-08T11:55:00Z", now), "5m");
   assert.equal(relativeTime("2026-12-08T09:00:00Z", now), "3h");
   assert.equal(relativeTime("2026-12-06T12:00:00Z", now), "2d");
+});
+
+test("pickImages keeps images Mugen can send and says why others can't go", () => {
+  const file = (name: string, type: string, size = 1000) => ({ name, type, size });
+  assert.deepEqual(pickImages([file("a.png", "image/png"), file("b.webp", "image/webp")], 0), {
+    accepted: [file("a.png", "image/png"), file("b.webp", "image/webp")],
+    note: null,
+  });
+  const svg = pickImages([file("logo.svg", "image/svg+xml"), file("a.png", "image/png")], 0);
+  assert.equal(svg.accepted.length, 1);
+  assert.match(svg.note ?? "", /logo\.svg is not a PNG/);
+  assert.match(pickImages([file("huge.jpg", "image/jpeg", 6 * 1024 * 1024)], 0).note ?? "", /larger than 5 MB/);
+  const full = pickImages([file("a.png", "image/png"), file("b.png", "image/png")], 3);
+  assert.equal(full.accepted.length, 1);
+  assert.match(full.note ?? "", /at most 4/);
 });

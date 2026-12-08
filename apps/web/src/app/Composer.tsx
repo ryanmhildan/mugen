@@ -1,6 +1,7 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowUp, Square } from "lucide-react";
-import type { Effort, PermissionMode, ProviderId } from "@mugen/contracts";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowUp, ImagePlus, Square, X } from "lucide-react";
+import { IMAGE_TYPES, type Effort, type PermissionMode, type ProviderId } from "@mugen/contracts";
+import type { DraftImages } from "./draftImages.ts";
 import { IconButton } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
 import { isSendKey, usePrefs } from "./prefs.ts";
@@ -27,10 +28,37 @@ export function Composer(props: {
   autoFocus?: boolean;
   /** Shown under the box on the left, such as the project folder. */
   footerStart?: ReactNode;
+  /** Images to send with the message; paste, drop or the attach button add them. */
+  attach?: DraftImages;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [dropping, setDropping] = useState(false);
   const { sendKey } = usePrefs();
-  const canSubmit = (props.canSubmit ?? true) && props.draft.trim().length > 0 && !props.running;
+  const attach = props.attach;
+  const hasImages = (attach?.images.length ?? 0) > 0;
+  const canSubmit = (props.canSubmit ?? true) && (props.draft.trim().length > 0 || hasImages) && !props.running;
+
+  const files = (list: DataTransfer | null) => Array.from(list?.files ?? []);
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const pasted = files(e.clipboardData);
+    if (!attach || pasted.length === 0) return;
+    e.preventDefault();
+    void attach.add(pasted);
+  };
+  const carriesFiles = (e: DragEvent) => attach && e.dataTransfer.types.includes("Files");
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setDropping(true);
+  };
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    setDropping(false);
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    void attach?.add(files(e.dataTransfer));
+  };
 
   // Grow with the text, up to a limit.
   useEffect(() => {
@@ -50,18 +78,57 @@ export function Composer(props: {
   return (
     <div className="composer-wrap">
       {props.above}
-      <div className="composer" onClick={(e) => e.target === e.currentTarget && area.current?.focus()}>
+      <div
+        className="composer"
+        data-dropping={dropping || undefined}
+        onClick={(e) => e.target === e.currentTarget && area.current?.focus()}
+        onDragOver={onDragOver}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
+        onDrop={onDrop}
+      >
+        {hasImages && attach && (
+          <ul className="composer-images" aria-label="Attached images">
+            {attach.images.map((img) => (
+              <li key={img.key} className="composer-image">
+                <img src={img.url} alt={img.name} title={img.name} />
+                <IconButton label={`Remove ${img.name}`} size="sm" tone="round" className="composer-image__remove" onClick={() => attach.remove(img.key)}>
+                  <X size={12} />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           ref={area}
           value={props.draft}
           onChange={(e) => props.onDraft(e.target.value)}
           onKeyDown={onKey}
+          onPaste={onPaste}
           placeholder={props.placeholder ?? "Ask anything"}
           aria-label="Message"
           rows={2}
           autoFocus={props.autoFocus}
         />
+        {attach?.note && <p className="composer-note" role="alert">{attach.note}</p>}
         <div className="composer-bar">
+          {attach && (
+            <>
+              <IconButton label="Attach images" onClick={() => picker.current?.click()}>
+                <ImagePlus size={16} />
+              </IconButton>
+              <input
+                ref={picker}
+                type="file"
+                accept={IMAGE_TYPES.join(",")}
+                multiple
+                hidden
+                onChange={(e) => {
+                  void attach.add(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }}
+              />
+            </>
+          )}
           <span className="spacer" />
           {props.modelSlot ?? (
             <ModelPicker

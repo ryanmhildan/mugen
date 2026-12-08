@@ -112,6 +112,14 @@ export function describeAcpTool(u: any): Extract<ThreadEvent, { kind: "tool_call
   };
 }
 
+/** The ACP prompt blocks of a message: its images, then its text. */
+export function acpPrompt(input: Pick<TurnInput, "text" | "images">): Record<string, unknown>[] {
+  return [
+    ...(input.images ?? []).map((i) => ({ type: "image", mimeType: i.mimeType, data: i.data })),
+    ...(input.text ? [{ type: "text", text: input.text }] : []),
+  ];
+}
+
 export const antigravityAdapter: ProviderAdapter = {
   id: "antigravity",
 
@@ -248,7 +256,7 @@ export const antigravityAdapter: ProviderAdapter = {
 
       const result = await conn.request("session/prompt", {
         sessionId,
-        prompt: [{ type: "text", text: input.text }],
+        prompt: acpPrompt(input),
       });
       flushText();
       const stop: string = result?.stopReason ?? "end_turn";

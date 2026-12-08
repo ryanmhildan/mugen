@@ -191,6 +191,14 @@ function resultOf(item: any): Extract<ThreadEvent, { kind: "tool_result" }> {
   };
 }
 
+/** The app-server input of a message: its images as files, then its text. */
+export function codexInput(input: Pick<TurnInput, "text" | "images">): Record<string, unknown>[] {
+  return [
+    ...(input.images ?? []).map((i) => ({ type: "localImage", path: i.path })),
+    ...(input.text ? [{ type: "text", text: input.text, text_elements: [] }] : []),
+  ];
+}
+
 export const codexAdapter: ProviderAdapter = {
   id: "codex",
 
@@ -308,7 +316,7 @@ export const codexAdapter: ProviderAdapter = {
       const startedTurn = await conn.request("turn/start", {
         threadId,
         effort: effortFor(input.model, input.effort),
-        input: [{ type: "text", text: input.text, text_elements: [] }],
+        input: codexInput(input),
       });
       turnId = String(startedTurn.turn.id);
       if (input.signal.aborted) onAbort();

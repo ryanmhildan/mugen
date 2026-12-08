@@ -6,6 +6,7 @@ import {
   type FlowSetup,
   type PermissionRequest,
   type PermissionMode,
+  type ImageUpload,
   type ProviderId,
   type ServerMessage,
   type StoredEvent,
@@ -20,6 +21,7 @@ import { claudeAdapter } from "./providers/claude.ts";
 import { getProviderSettings } from "./providers/settings.ts";
 import type { PermissionAsk, ProviderAdapter } from "./providers/types.ts";
 import { createWorktree, removeWorktree } from "./worktree.ts";
+import { deleteAttachments, saveImages, type TurnImage } from "./attachments.ts";
 
 const adapters: Record<ProviderId, ProviderAdapter> = {
   claude: claudeAdapter,
@@ -215,6 +217,7 @@ export class Orchestrator {
     const thread = this.getThread(id);
     this.running.get(id)?.abort();
     db.deleteThread(id);
+    deleteAttachments(id);
     this.broadcast({ t: "thread.deleted", threadId: id });
     if (!thread.worktree) return null;
     // The agent may still be stopping; give it a moment to let go of files.
@@ -264,18 +267,21 @@ export class Orchestrator {
   }
 
   /** Starts a turn in the background. Progress reaches clients as broadcasts. */
-  sendTurn(threadId: string, text: string): void {
+  sendTurn(threadId: string, text: string, uploads: ImageUpload[] = []): void {
     const thread = this.getThread(threadId);
     if (thread.running) throw new Error("This thread is already working. Stop it first.");
     const prompt = text.trim();
-    if (!prompt) return;
+    if (!prompt && uploads.length === 0) return;
 
     requireEnabled(thread.provider);
     const adapter = adapters[thread.provider];
     if (!adapter) throw new Error(`No adapter for provider ${thread.provider}`);
 
+    // Checked and stored first: a refused image leaves the thread as it was.
+    const images = uploads.length ? saveImages(threadId, uploads) : null;
+
     if (thread.title === "New thread") {
-      db.updateThread(threadId, { title: prompt.replace(/\s+/g, " ").slice(0, 60) });
+      db.updateThread(threadId, { title: prompt.replace(/\s+/g, " ").slice(0, 60) || "Image" });
     }
 
     // What the agent gets can differ from what the transcript shows.
@@ -289,20 +295,21 @@ export class Orchestrator {
       const context = transcriptContext(db.listEvents(threadId));
       if (context) agentPrompt = withContext(context, agentPrompt);
     }
-    this.record(threadId, { kind: "user", text: prompt });
+    this.record(threadId, { kind: "user", text: prompt, ...(images ? { images: images.stored } : {}) });
 
     const controller = new AbortController();
     this.running.set(threadId, controller);
     const current = this.getThread(threadId);
     this.broadcast({ t: "thread", thread: current });
 
-    void this.runTurn(adapter, current, agentPrompt, controller);
+    void this.runTurn(adapter, current, agentPrompt, images?.turn ?? [], controller);
   }
 
   private async runTurn(
     adapter: ProviderAdapter,
     thread: Thread,
     prompt: string,
+    images: TurnImage[],
     controller: AbortController,
   ): Promise<void> {
     let ended = false;
@@ -317,6 +324,7 @@ export class Orchestrator {
     try {
       for await (const ev of adapter.runTurn({
         text: prompt,
+        ...(images.length ? { images } : {}),
         cwd: thread.cwd,
         model: thread.model,
         effort: thread.effort,

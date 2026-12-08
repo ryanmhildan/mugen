@@ -83,6 +83,17 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   prepends the transcript so far (`transcriptContext`, capped at 60k chars,
   keeping the first message and the most recent ones). The transcript the
   user sees keeps the plain message.
+- Images (`attachments.ts`): `turn.send` carries `images` (base64,
+  `ImageUpload`). The server checks the bytes (PNG, JPEG, GIF, WebP; at most
+  `MAX_IMAGES` of `MAX_IMAGE_BYTES`), stores them in
+  `<MUGEN_HOME>/attachments/<threadId>/<id>.<ext>` and records only
+  `{id, name, mimeType}` on the user event. The HTTP server serves them at
+  `/attachments/<threadId>/<id>` (Vite proxies that path in dev); deleting a
+  thread removes its folder. Adapters get `TurnInput.images`: Claude as image
+  blocks in a one-message streaming prompt (`claudeMessage`), agy as ACP
+  `image` blocks (`acpPrompt`), Codex as `localImage` paths (`codexInput`).
+  The composer (`draftImages.ts`, `images.ts`) takes paste, drop and the
+  attach button.
 - Import (`importer.ts`): lists `~/.claude/projects/<folder>/<id>.jsonl`
   (or `CLAUDE_CONFIG_DIR`) by peeking at the first and last 256 KB, and
   converts a whole file into events: typed user text (without
@@ -185,8 +196,8 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 - Provider marks are the vendors' own logos (`design/marks/*.svg`, from
   LobeHub Icons, MIT), only to show which agent is in use. They are not part
   of Mugen's own identity and keep their own colors.
-- Don't show controls that do nothing yet (attachments, voice): add them with
-  their feature.
+- Don't show controls that do nothing yet (voice): add them with their
+  feature.
 
 ## Tests
 

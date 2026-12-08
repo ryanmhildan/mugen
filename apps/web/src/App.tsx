@@ -9,6 +9,7 @@ import {
   type FileDiff,
   type FlowSetup,
   type GitStatus,
+  type ImageUpload,
   type PermissionMode,
   type StoredEvent,
   type Thread,
@@ -16,6 +17,8 @@ import {
 import { useMugen } from "./useMugen.ts";
 import { Sidebar } from "./app/Sidebar.tsx";
 import { Composer } from "./app/Composer.tsx";
+import { useDraftImages } from "./app/draftImages.ts";
+import { toUploads } from "./app/images.ts";
 import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials, relativePaths, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
@@ -76,7 +79,8 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR) !== "closed");
   // The first message of a new thread waits here until the server creates it.
-  const [pending, setPending] = useState<string | null>(null);
+  // The first message of a thread being created, sent once the server has made it.
+  const [pending, setPending] = useState<{ text: string; images: ImageUpload[] } | null>(null);
   const [importing, setImporting] = useState(false);
 
   const active = state.threads.find((t) => t.id === activeId) ?? null;
@@ -104,7 +108,9 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
     const created = state.created;
     if (!created) return;
     select(created.id);
-    if (pending) send({ t: "turn.send", threadId: created.id, text: pending });
+    if (pending) {
+      send({ t: "turn.send", threadId: created.id, text: pending.text, ...(pending.images.length ? { images: pending.images } : {}) });
+    }
     setPending(null);
     clearCreated();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -230,7 +236,7 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             onAskFolder={askFolder}
             onStart={(input) => {
               localStorage.setItem(LAST_CWD, input.cwd);
-              setPending(input.text);
+              setPending({ text: input.text, images: input.images });
               send({
                 t: "thread.create",
                 cwd: input.cwd,
@@ -281,6 +287,7 @@ function NewThreadScreen(props: {
     effort: Effort;
     mode: PermissionMode;
     text: string;
+    images: ImageUpload[];
     flow?: FlowSetup;
     worktree?: boolean;
   }) => void;
@@ -314,6 +321,7 @@ function NewThreadScreen(props: {
   const [effort, setEffort] = useState<Effort>(() => getPrefs().defaultEffort);
   const [mode, setMode] = useState<PermissionMode>(() => getPrefs().defaultAccess);
   const [draft, setDraft] = useState("");
+  const attach = useDraftImages();
   const project = cwd ? folderName(cwd) : null;
   const providers = useProviders();
 
@@ -358,11 +366,14 @@ function NewThreadScreen(props: {
               effort,
               mode,
               text: draft.trim(),
+              images: toUploads(attach.images),
               ...(flowOn ? { flow: { ...flow, execute: { ...flow.execute, permissionMode: mode } } } : {}),
               ...(worktree ? { worktree: true } : {}),
             });
             setDraft("");
+            attach.clear();
           }}
+          attach={attach}
           footerStart={
             <>
               <FolderPicker
@@ -479,6 +490,7 @@ function ThreadScreen(props: {
   const { thread, send } = props;
   const prefs = usePrefs();
   const [draft, setDraft] = useState("");
+  const attach = useDraftImages();
   const [changesOpen, setChangesOpen] = useState(false);
   const changed = props.git?.repo ? props.git.files.length : null;
 
@@ -533,7 +545,7 @@ function ThreadScreen(props: {
           </>
         }
       />
-      <Transcript events={props.events} live={props.live} running={thread.running} cwd={thread.cwd} />
+      <Transcript threadId={thread.id} events={props.events} live={props.live} running={thread.running} cwd={thread.cwd} />
       {changesOpen && (
         <ChangesPanel
           thread={thread}
@@ -551,9 +563,12 @@ function ThreadScreen(props: {
         canSubmit={props.connected}
         onStop={() => send({ t: "turn.interrupt", threadId: thread.id })}
         onSubmit={() => {
-          send({ t: "turn.send", threadId: thread.id, text: draft.trim() });
+          const images = toUploads(attach.images);
+          send({ t: "turn.send", threadId: thread.id, text: draft.trim(), ...(images.length ? { images } : {}) });
           setDraft("");
+          attach.clear();
         }}
+        attach={attach}
         model={thread.model}
         onModel={(model) => send({ t: "thread.update", threadId: thread.id, model })}
         effort={thread.effort}

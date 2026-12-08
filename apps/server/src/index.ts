@@ -6,6 +6,7 @@ import { Orchestrator } from "./orchestrator.ts";
 import { ProviderRegistry } from "./providers/registry.ts";
 import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
+import { serveAttachment } from "./attachments.ts";
 import { discardWorktree, listWorktrees, mergeWorktree, repoInfo, unmergedCount } from "./worktree.ts";
 
 const PORT = Number(process.env.MUGEN_PORT ?? 4870);
@@ -15,6 +16,7 @@ const HOST = "127.0.0.1";
 // The desktop app sets MUGEN_WEB_DIR to the built web app; in dev, Vite serves it.
 const WEB_DIR = process.env.MUGEN_WEB_DIR;
 const http = createServer((req, res) => {
+  if (serveAttachment(req, res)) return;
   if (WEB_DIR) return serveStatic(WEB_DIR, req, res);
   res.writeHead(200, { "content-type": "text/plain" });
   res.end("Mugen server is running. Open the web app to use it.\n");
@@ -84,7 +86,7 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
         },
       });
     case "turn.send":
-      return orchestrator.sendTurn(msg.threadId, msg.text);
+      return orchestrator.sendTurn(msg.threadId, msg.text, msg.images);
     case "turn.interrupt":
       return orchestrator.interrupt(msg.threadId);
     case "flow.execute":

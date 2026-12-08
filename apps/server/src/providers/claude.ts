@@ -1,4 +1,4 @@
-import { query, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query, type SDKMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { describeClaudeTool } from "./claude-tools.ts";
 import { childEnv, installCandidates } from "./cli.ts";
 import { getProviderSettings } from "./settings.ts";
@@ -120,6 +120,27 @@ function claudeExecutable(): string | undefined {
   return undefined;
 }
 
+/**
+ * A message with images, as the one user message of a streaming prompt:
+ * Claude Code then gets the images as content blocks next to the text.
+ */
+export async function* claudeMessage(input: Pick<TurnInput, "text" | "images">): AsyncIterable<SDKUserMessage> {
+  yield {
+    type: "user",
+    parent_tool_use_id: null,
+    message: {
+      role: "user",
+      content: [
+        ...(input.images ?? []).map((i) => ({
+          type: "image" as const,
+          source: { type: "base64" as const, media_type: i.mimeType, data: i.data },
+        })),
+        ...(input.text ? [{ type: "text" as const, text: input.text }] : []),
+      ],
+    },
+  };
+}
+
 export const claudeAdapter: ProviderAdapter = {
   id: "claude",
 
@@ -128,7 +149,7 @@ export const claudeAdapter: ProviderAdapter = {
     input.signal.addEventListener("abort", () => abortController.abort(), { once: true });
 
     const stream = query({
-      prompt: input.text,
+      prompt: input.images?.length ? claudeMessage(input) : input.text,
       options: {
         cwd: input.cwd,
         model: input.model,

@@ -18,6 +18,7 @@ import {
 import { findModel, type FileDiff, type StoredEvent, type ThreadEvent, type ToolKind } from "@mugen/contracts";
 import { Badge, DiffView, ProviderMark, Spinner } from "../design/components.tsx";
 import { relativePaths as relative, toolSummary, truncate } from "./format.ts";
+import { attachmentUrl } from "./images.ts";
 
 type ToolCall = Extract<ThreadEvent, { kind: "tool_call" }>;
 type ToolResult = Extract<ThreadEvent, { kind: "tool_result" }>;
@@ -35,6 +36,7 @@ const ICONS: Record<ToolKind, typeof Wrench> = {
 };
 
 export function Transcript(props: {
+  threadId: string;
   events: StoredEvent[] | undefined;
   live: string;
   running: boolean;
@@ -70,7 +72,18 @@ export function Transcript(props: {
           const ev = e.event;
           switch (ev.kind) {
             case "user":
-              return <div key={e.seq} className="msg-user">{ev.text}</div>;
+              return (
+                <div key={e.seq} className="msg-user">
+                  {ev.images && ev.images.length > 0 && (
+                    <div className="msg-user__images">
+                      {ev.images.map((img) => (
+                        <img key={img.id} src={attachmentUrl(props.threadId, img.id)} alt={img.name} title={img.name} loading="lazy" />
+                      ))}
+                    </div>
+                  )}
+                  {ev.text}
+                </div>
+              );
             case "assistant":
               return (
                 <div key={e.seq} className="msg-assistant prose">

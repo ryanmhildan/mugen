@@ -1,10 +1,13 @@
 import type { Effort, PermissionMode, PermissionRequest, ThreadEvent } from "@mugen/contracts";
+import type { TurnImage } from "../attachments.ts";
 
 /** What an adapter asks the user; the orchestrator adds the id and time. */
 export type PermissionAsk = Omit<PermissionRequest, "id" | "askedAt">;
 
 export interface TurnInput {
   text: string;
+  /** Images sent with this message. */
+  images?: TurnImage[];
   cwd: string;
   model: string;
   effort: Effort;

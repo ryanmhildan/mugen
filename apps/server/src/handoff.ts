@@ -14,7 +14,7 @@ const modelName = (id?: string) => (id ? (findModel(id)?.label ?? id) : "agent")
 function render(ev: ThreadEvent, model: string | undefined, results: Map<string, Extract<ThreadEvent, { kind: "tool_result" }>>): string | null {
   switch (ev.kind) {
     case "user":
-      return `## User\n${ev.text}`;
+      return `## User\n${[ev.text, ...(ev.images ?? []).map((i) => `[image: ${i.name}]`)].filter(Boolean).join("\n")}`;
     case "assistant":
       return `## Assistant (${modelName(ev.model ?? model)})\n${ev.text}`;
     case "tool_call": {

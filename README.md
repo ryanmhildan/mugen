@@ -54,6 +54,8 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   branch, so several agents can change the same project without overwriting
   each other. Merge a thread's commits back with one button, and clean up old
   branches in Settings.
+- **Show, don't describe.** Paste, drop or attach screenshots and other images,
+  and every agent sees them.
 - **Bring your history.** Import Claude Code sessions and continue them as a
   branch. The original session is never changed.
 - **Made to be used all day.** Dark, light or system theme, accent colors, text
@@ -188,6 +190,7 @@ it).
 - [x] Auto-update from GitHub Releases
 - [x] v0.2.0 release: worktrees and auto-update
 - [x] Linux builds (AppImage, .deb) and releases built by GitHub Actions
+- [x] Image attachments for every agent
 - [ ] macOS builds
 - [ ] Remote access with authentication
 

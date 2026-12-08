@@ -109,6 +109,7 @@ still gets a `turn_end`, so a thread can't be left "running".
 | Access levels | SDK permission modes | agy modes: `plan`, `default`, `auto` | sandbox + approval policy |
 | Approvals (Ask first) | `canUseTool` callback | `session/request_permission` | `item/*/requestApproval` |
 | File changes | Tool inputs (Edit, Write) mapped to diffs | Diffs in the completed `tool_call_update` | Unified diffs in `fileChange` items |
+| Images | Base64 `image` blocks in a streamed user message | Base64 `image` blocks in `session/prompt` | `localImage` with the stored file's path |
 
 The ACP client (`acp.ts`) is a small JSON-RPC line client. Codex's
 app-server accepts the same framing, so both adapters share it.
@@ -117,7 +118,7 @@ Every adapter maps its tool calls to the same `ThreadEvent`:
 
 ```ts
 type ThreadEvent =
-  | { kind: "user"; text: string }
+  | { kind: "user"; text: string; images?: ImageAttachment[] }
   | { kind: "assistant"; text: string; model?: string }
   | { kind: "tool_call"; toolId: string; name: string; input: unknown;
       tool?: ToolKind; title?: string; paths?: string[]; command?: string; diffs?: FileDiff[] }
@@ -134,6 +135,11 @@ command, without knowing where it came from: Claude names its tools (`Edit`,
 `kind` of its own, and Codex reports items such as `commandExecution` and
 `fileChange`. The mapping code is pure, which is why most of the tests cover
 it.
+
+Images sent with a message are checked by their bytes (PNG, JPEG, GIF or
+WebP, at most 4 of 5 MB each), stored in `<MUGEN_HOME>/attachments/<thread>/`
+and served back at `/attachments/<thread>/<id>`. The event keeps only their
+ids and names. A handoff mentions them as `[image: name]`.
 
 Events are append-only rows with a sequence number. Fields were added over
 time (`tool`, `paths`, `diffs`), so readers treat them as optional and old

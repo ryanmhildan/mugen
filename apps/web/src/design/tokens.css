@@ -104,6 +104,9 @@
   --topbar-height: 40px;
   --content-width: 736px;
   --settings-width: 736px;
+  /* Images attached to a message: composer thumbnails, transcript previews. */
+  --thumb-size: 64px;
+  --image-preview-height: 240px;
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);

@@ -191,8 +191,32 @@ export interface FileDiff {
   newText: string;
 }
 
+/** Image types every agent accepts. */
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
+/** At most this many images in one message, each at most MAX_IMAGE_BYTES. */
+export const MAX_IMAGES = 4;
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** An image sent with a message, as the client uploads it. `data` is base64. */
+export interface ImageUpload {
+  name: string;
+  mimeType: string;
+  data: string;
+}
+
+/**
+ * An image the server stored with a user message. The file is served at
+ * `/attachments/<threadId>/<id>`.
+ */
+export interface ImageAttachment {
+  id: string;
+  name: string;
+  mimeType: ImageType;
+}
+
 export type ThreadEvent =
-  | { kind: "user"; text: string }
+  | { kind: "user"; text: string; images?: ImageAttachment[] }
   | { kind: "assistant"; text: string; model?: string }
   | {
       kind: "tool_call";
@@ -320,7 +344,7 @@ export type ClientMessage =
   | { t: "server.info" }
   /** Whether a folder is in a git repository, for the new-thread screen. */
   | { t: "folder.info"; cwd: string }
-  | { t: "turn.send"; threadId: string; text: string }
+  | { t: "turn.send"; threadId: string; text: string; images?: ImageUpload[] }
   | { t: "turn.interrupt"; threadId: string }
   /** Approve the plan: switch to the execute model and build it, with an optional note. */
   | { t: "flow.execute"; threadId: string; note?: string }
