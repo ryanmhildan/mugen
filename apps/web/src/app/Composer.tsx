@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowUp, FileText, ImagePlus, Square, X } from "lucide-react";
+import { ArrowUp, FileText, Plus, Square, X } from "lucide-react";
 import { IMAGE_TYPES, type Effort, type PermissionMode, type ProviderId } from "@mugen/contracts";
 import type { DraftImages } from "./draftImages.ts";
 import { splitPath, type MentionSource } from "./mention.ts";
@@ -28,8 +28,8 @@ export function Composer(props: {
   placeholder?: string;
   canSubmit?: boolean;
   autoFocus?: boolean;
-  /** Shown under the box on the left, such as the project folder. */
-  footerStart?: ReactNode;
+  /** Shown above the message box, such as the project folder. */
+  context?: ReactNode;
   /** Images to send with the message; paste, drop or the attach button add them. */
   attach?: DraftImages;
   /** The folder whose files @ can mention. */
@@ -112,6 +112,8 @@ export function Composer(props: {
           })}
         </div>
       )}
+      <div className="composer-shell">
+      {props.context && <div className="composer-context">{props.context}</div>}
       <div
         className="composer"
         data-dropping={dropping || undefined}
@@ -147,7 +149,7 @@ export function Composer(props: {
           aria-autocomplete={props.mentions ? "list" : undefined}
           aria-activedescendant={mention.open ? `${listId}-${mention.active}` : undefined}
           onPaste={onPaste}
-          placeholder={props.placeholder ?? "Ask anything"}
+          placeholder={props.placeholder ?? (props.mentions ? "Ask anything, @ to mention a file" : "Ask anything")}
           aria-label="Message"
           rows={2}
           autoFocus={props.autoFocus}
@@ -157,7 +159,7 @@ export function Composer(props: {
           {attach && (
             <>
               <IconButton label="Attach images" onClick={() => picker.current?.click()}>
-                <ImagePlus size={16} />
+                <Plus size={16} />
               </IconButton>
               <input
                 ref={picker}
@@ -172,7 +174,6 @@ export function Composer(props: {
               />
             </>
           )}
-          <span className="spacer" />
           {props.modelSlot ?? (
             <ModelPicker
               model={props.model}
@@ -183,6 +184,8 @@ export function Composer(props: {
               running={props.running}
             />
           )}
+          <span className="spacer" />
+          <AccessPicker value={props.mode} onChange={props.onMode} side="top" />
           {props.running ? (
             <IconButton label="Stop" tone="round" className="composer-send" onClick={props.onStop}>
               <Square size={11} fill="currentColor" />
@@ -193,11 +196,7 @@ export function Composer(props: {
             </IconButton>
           )}
         </div>
-      </div>
-      <div className="composer-footer">
-        {props.footerStart}
-        <span className="spacer" />
-        <AccessPicker value={props.mode} onChange={props.onMode} />
+        </div>
       </div>
     </div>
   );

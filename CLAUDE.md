@@ -209,9 +209,20 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   (provider brand colors are tokens too).
 - Reuse a primitive from `design/components.tsx` before writing a new one; add
   new primitives there and show them on the `#/design` page.
-- Identity: "sumi" warm ink neutrals, a wisteria accent (dark text on it), and
-  the `Logo` primitive (one unbroken loop, 無限). Keep the T3 name, logo and
-  assets out of it.
+- Identity: "night" neutrals (near-black without a tint), a snow-white accent
+  (dark text on it; ink in the light theme), and the `Logo` primitive (one
+  unbroken loop, 無限, in moonlit silver). Wisteria and the other accents stay
+  a choice in Settings → Appearance; saved wisteria moved to snow once
+  (`mugen.palette` in localStorage). Keep the T3 name, logo and assets out of
+  it, and other products' logos too.
+- Layout: the sidebar sits on the window background, the main screen is a
+  panel set into it (`--bg-panel`). The composer is a shell with the context
+  chips (folder, flow, worktree, branch) on top and the message box below:
+  attach and model on the left, access and send on the right. The new-thread
+  screen shows the mark and a question in the middle and the composer at the
+  bottom. `Snowfall` (a canvas, `--snow`) falls behind the main panel: off,
+  on the new-thread screen, or everywhere (lighter behind a transcript), and
+  never when the system asks for reduced motion.
 - Provider marks are the vendors' own logos (`design/marks/*.svg`, from
   LobeHub Icons, MIT), only to show which agent is in use. They are not part
   of Mugen's own identity and keep their own colors.

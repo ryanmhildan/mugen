@@ -6,7 +6,8 @@ import { DEFAULT_EFFORT, DEFAULT_MODEL, findModel, type Effort, type PermissionM
 // behaves here.
 
 export type Theme = "dark" | "light" | "system";
-export type Accent = "wisteria" | "ocean" | "jade" | "amber" | "rose";
+export type Accent = "snow" | "wisteria" | "ocean" | "jade" | "amber" | "rose";
+export type Snowfall = "off" | "new" | "everywhere";
 export type TextSize = "small" | "default" | "large";
 
 export interface Prefs {
@@ -24,11 +25,13 @@ export interface Prefs {
   defaultAccess: PermissionMode;
   diffWrap: boolean;
   diffColors: "green-red" | "blue-orange";
+  /** Falling snow: off, on the new-thread screen only, or behind threads too. */
+  snowfall: Snowfall;
 }
 
 export const DEFAULT_PREFS: Prefs = {
   theme: "dark",
-  accent: "wisteria",
+  accent: "snow",
   textSize: "default",
   chatWidth: "normal",
   confirmDelete: true,
@@ -41,14 +44,22 @@ export const DEFAULT_PREFS: Prefs = {
   defaultAccess: "acceptEdits",
   diffWrap: false,
   diffColors: "green-red",
+  snowfall: "everywhere",
 };
 
 const KEY = "mugen.prefs";
+const PALETTE_KEY = "mugen.palette";
 
 function read(): Prefs {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
     const prefs = { ...DEFAULT_PREFS, ...saved };
+    // Wisteria was the default before the night palette; saved defaults move to snow once.
+    if (!localStorage.getItem(PALETTE_KEY)) {
+      if (prefs.accent === "wisteria") prefs.accent = "snow";
+      localStorage.setItem(PALETTE_KEY, "night");
+      localStorage.setItem(KEY, JSON.stringify(prefs));
+    }
     // A model that no longer exists falls back to the default.
     if (!findModel(prefs.defaultModel)) prefs.defaultModel = DEFAULT_MODEL;
     return prefs;

@@ -8,6 +8,7 @@
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
   height: 100vh;
+  background: var(--bg);
 }
 .shell--collapsed {
   grid-template-columns: 1fr;
@@ -19,8 +20,36 @@
   flex-direction: column;
   min-height: 0;
   padding: var(--space-2) var(--space-2) var(--space-2);
-  border-right: 1px solid var(--border-subtle);
   background: var(--bg-sidebar);
+}
+/* New thread and Import: rows at the top of the sidebar. */
+.sidebar-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+.sidebar-action:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.sidebar-action--primary {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
 }
 .sidebar-head {
   display: flex;
@@ -40,8 +69,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 36px;
-  margin: var(--space-3) 0 var(--space-2);
+  height: 34px;
+  margin: var(--space-1) 0 var(--space-2);
   padding: 0 0 0 var(--space-2);
   border-radius: var(--radius-md);
   color: var(--text-secondary);
@@ -58,15 +87,16 @@
   font-size: var(--text-lg);
 }
 .sidebar-search input::placeholder {
-  color: var(--text);
+  color: var(--text-secondary);
 }
 .sidebar-search input:focus-visible {
   outline: none;
 }
 .sidebar-section {
-  padding: var(--space-2) var(--space-2) var(--space-1);
+  padding: var(--space-3) var(--space-2) var(--space-1);
   color: var(--text-muted);
   font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
 }
 .sidebar-empty {
   margin: var(--space-2);
@@ -154,13 +184,25 @@
   background: var(--success);
 }
 
-/* Main */
+/* Main: a panel set into the window, beside the sidebar */
 .main {
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  margin: var(--space-2) var(--space-2) var(--space-2) 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+.shell--collapsed .main {
+  margin-left: var(--space-2);
+}
+.main > .screen,
+.main > .toast {
+  z-index: 1;
 }
 .screen {
   display: flex;
@@ -236,36 +278,35 @@
   transform: translateX(-50%);
 }
 
-/* New thread hero */
+/* New thread hero: the mark and a question in the middle, the composer below */
 .hero {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
+  min-height: 0;
+}
+.hero__center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  padding-bottom: 14vh;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
+}
+.hero__mark {
+  opacity: 0.6;
 }
 .hero__title {
-  margin: var(--space-4) var(--space-4) 0;
-  font-size: var(--text-display);
+  margin: 0;
+  font-size: var(--text-xl);
   font-weight: var(--weight-medium);
   letter-spacing: -0.01em;
   text-align: center;
 }
-.hero__sub {
-  margin: var(--space-2) 0 var(--space-5);
-  padding: 2px var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-weight: var(--weight-medium);
-}
-.hero__sub:hover {
-  color: var(--text);
-}
 .hero .composer-wrap {
-  margin-bottom: 0;
+  margin-bottom: var(--space-4);
 }
 
 /* Chips under the composer */
@@ -305,18 +346,35 @@ button.chip[aria-pressed="true"] {
   min-width: 0;
 }
 
-/* Composer */
+/* Composer: the context chips on top, the message box below them */
 .composer-wrap {
   width: min(var(--content-width), 100% - 32px);
   margin: 0 auto var(--space-3);
   flex: none;
 }
-.composer {
-  border: 1px solid var(--border);
+.composer-shell {
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
   background: var(--surface);
+  box-shadow: var(--shadow-composer);
+}
+.composer-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+}
+.composer {
+  margin: 0 var(--space-1) var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
   transition: border-color var(--duration) var(--ease);
   cursor: text;
+}
+.composer-shell > .composer:first-child {
+  margin-top: var(--space-1);
 }
 .composer:focus-within {
   border-color: var(--border-strong);
@@ -348,11 +406,12 @@ button.chip[aria-pressed="true"] {
   width: 32px;
   height: 32px;
 }
-.composer-footer {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) 0;
+.composer-send.ui-icon-btn--round:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.composer-send.ui-icon-btn--round:not(:disabled):hover {
+  background: var(--accent-hover);
 }
 
 /* Model picker */
@@ -839,6 +898,10 @@ button.chip[aria-pressed="true"] {
 }
 .swatch[aria-checked="true"] {
   border-color: var(--text);
+}
+.swatch--snow {
+  background: var(--accent-snow);
+  box-shadow: inset 0 0 0 2px var(--surface), 0 0 0 1px var(--border);
 }
 .swatch--wisteria {
   background: var(--accent-wisteria);
@@ -1488,4 +1551,7 @@ button.chip[aria-pressed="true"] {
   margin: 0;
   color: var(--danger-text);
   font-size: var(--text-sm);
+}
+a.sidebar-action--link {
+  text-decoration: none;
 }

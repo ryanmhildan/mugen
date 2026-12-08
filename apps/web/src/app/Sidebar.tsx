@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Import, PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
+import { Download, Import, PanelLeft, Palette, Plus, Search, Settings } from "lucide-react";
 import type { Thread } from "@mugen/contracts";
 import { Button, IconButton, Logo, Spinner } from "../design/components.tsx";
 import { initials, threadProject, threadTime } from "./format.ts";
@@ -38,24 +38,29 @@ export function Sidebar(props: {
         </span>
       </div>
 
+      <div className="sidebar-actions">
+        <button type="button" className="sidebar-action sidebar-action--primary" onClick={props.onNew}>
+          <Plus size={16} aria-hidden />
+          New thread
+        </button>
+        <button type="button" className="sidebar-action" onClick={props.onImport}>
+          <Import size={16} aria-hidden />
+          Import from Claude Code
+        </button>
+      </div>
+
       <div className="sidebar-search">
         <Search size={16} aria-hidden />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search"
+          placeholder="Search threads"
           aria-label="Search threads"
         />
-        <IconButton label="Import from Claude Code" onClick={props.onImport}>
-          <Import size={16} />
-        </IconButton>
-        <IconButton label="New thread" onClick={props.onNew}>
-          <SquarePen size={16} />
-        </IconButton>
       </div>
 
       <nav className="thread-list" aria-label="Threads">
-        {threads.length > 0 && <div className="sidebar-section">Recent</div>}
+        {threads.length > 0 && <div className="sidebar-section">Threads</div>}
         {query && threads.length === 0 && <p className="sidebar-empty">No thread matches.</p>}
         {threads.map((t) => {
           const project = threadProject(t);
@@ -83,8 +88,9 @@ export function Sidebar(props: {
       </div>
 
       <div className="sidebar-foot">
-        <a className="ui-icon-btn" href="#/settings" aria-label="Settings" title="Settings">
-          <Settings size={16} />
+        <a className="sidebar-action sidebar-action--link" href="#/settings">
+          <Settings size={16} aria-hidden />
+          Settings
         </a>
         <a className="ui-icon-btn" href="#/design" aria-label="Design system" title="Design system">
           <Palette size={16} />

@@ -94,7 +94,7 @@ function createWindow(url: string): void {
     minWidth: 720,
     minHeight: 480,
     title: "Mugen",
-    backgroundColor: "#0d0c0b", // --gray-0, shown before the page paints
+    backgroundColor: "#0a0a0a", // --gray-0, shown before the page paints
     autoHideMenuBar: true,
     show: false,
     ...(existsSync(icon) ? { icon } : {}),

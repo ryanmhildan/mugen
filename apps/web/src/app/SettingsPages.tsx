@@ -150,6 +150,7 @@ export function GeneralPage() {
 /* Appearance ------------------------------------------------------------- */
 
 const ACCENTS: { id: Accent; label: string }[] = [
+  { id: "snow", label: "Snow" },
   { id: "wisteria", label: "Wisteria" },
   { id: "ocean", label: "Ocean" },
   { id: "jade", label: "Jade" },
@@ -199,6 +200,18 @@ export function AppearancePage() {
               { value: "small", label: "Small" },
               { value: "default", label: "Default" },
               { value: "large", label: "Large" },
+            ]}
+          />
+        </Setting>
+        <Setting label="Snowfall" hint="Snow falling in the main panel. Off when your system asks for less motion.">
+          <Segmented
+            label="Snowfall"
+            value={prefs.snowfall}
+            onChange={(snowfall) => setPrefs({ snowfall })}
+            options={[
+              { value: "off", label: "Off" },
+              { value: "new", label: "New thread" },
+              { value: "everywhere", label: "Everywhere" },
             ]}
           />
         </Setting>

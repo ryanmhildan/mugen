@@ -179,7 +179,7 @@ const MODE_HINTS: Record<PermissionMode, string> = {
   bypassPermissions: "Edits files and runs commands without asking.",
 };
 
-export function AccessPicker(props: { value: PermissionMode; onChange: (m: PermissionMode) => void }) {
+export function AccessPicker(props: { value: PermissionMode; onChange: (m: PermissionMode) => void; side?: "top" | "bottom" }) {
   const [open, setOpen] = useState(false);
   const current = PERMISSION_MODES.find((m) => m.id === props.value)!;
   const Icon = MODE_ICONS[props.value];
@@ -188,7 +188,7 @@ export function AccessPicker(props: { value: PermissionMode; onChange: (m: Permi
     <Popover
       open={open}
       onClose={() => setOpen(false)}
-      side="bottom"
+      side={props.side ?? "bottom"}
       align="end"
       width={300}
       trigger={

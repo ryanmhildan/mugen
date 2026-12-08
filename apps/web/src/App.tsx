@@ -29,7 +29,7 @@ import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Set
 import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
 import { useNotifications } from "./app/notify.ts";
 import { ImportScreen } from "./app/ImportScreen.tsx";
-import { Badge, Button, IconButton, Input, Logo, MenuItem, MenuLabel, MenuSeparator, Popover } from "./design/components.tsx";
+import { Badge, Button, IconButton, Input, Logo, MenuItem, MenuLabel, MenuSeparator, Popover, Snowfall } from "./design/components.tsx";
 import { FlowPicker } from "./app/Pickers.tsx";
 import { DesignPage } from "./design/DesignPage.tsx";
 
@@ -70,6 +70,7 @@ type Send = ReturnType<typeof useMugen>["send"];
 
 function Workspace({ settings }: { settings: SettingsSection | null }) {
   const { state, send, chooseFolder, openThread, clearError, clearNotice, clearCreated } = useMugen();
+  const { snowfall } = usePrefs();
   // Asked again after a reconnect, since a message sent while offline is dropped.
   const askFolder = useCallback(
     (cwd: string) => {
@@ -177,6 +178,7 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
     );
   }
 
+
   const leading = sidebarOpen ? null : (
     <IconButton label="Show sidebar" onClick={toggleSidebar}>
       <PanelLeft size={16} />
@@ -204,6 +206,10 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
         />
       )}
       <main className="main">
+        {(snowfall === "everywhere" || (snowfall === "new" && !importing && !active)) && (
+          // Lighter behind a transcript, where it shouldn't get in the way of reading.
+          <Snowfall density={active || importing ? 0.4 : 1} />
+        )}
         {toasts}
         {importing ? (
           <ImportScreen
@@ -348,13 +354,14 @@ function NewThreadScreen(props: {
     <section className="screen">
       <TopBar leading={props.leading} project={project ?? undefined} title="New thread" />
       <div className="hero">
-        <Logo size={44} />
-        <h1 className="hero__title">
-          {project ? `What should we build in ${project}?` : "What should we build?"}
-        </h1>
-        <button type="button" className="hero__sub" onClick={() => setFolderOpen(true)}>
-          {project ? "or pick another folder" : "Pick a project folder to start"}
-        </button>
+        <div className="hero__center">
+          <span className="hero__mark">
+            <Logo size={84} />
+          </span>
+          <h1 className="hero__title">
+            {project ? `Welcome back. What should we build in ${project}?` : "Welcome to Mugen. Choose a project folder to start."}
+          </h1>
+        </div>
         <Composer
           draft={draft}
           onDraft={setDraft}
@@ -388,7 +395,7 @@ function NewThreadScreen(props: {
               ? { cwd: cwd.trim(), search: (q) => props.onSearchFiles(cwd.trim(), q), result: props.fileSearch }
               : undefined
           }
-          footerStart={
+          context={
             <>
               <FolderPicker
                 cwd={cwd}
@@ -487,7 +494,7 @@ function FolderPicker(props: {
     <Popover
       open={props.open}
       onClose={() => props.onOpenChange(false)}
-      side="bottom"
+      side="top"
       width={440}
       trigger={
         <button
@@ -681,7 +688,7 @@ function ThreadScreen(props: {
               ? "Ask for changes to the plan…"
               : "Ask anything"
         }
-        footerStart={
+        context={
           <>
             <span className="chip chip--static" title={thread.cwd}>
               <Folder size={14} />

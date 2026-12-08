@@ -279,3 +279,85 @@ export function DiffView(props: { path: string; oldText: string | null; newText:
     </div>
   );
 }
+
+/**
+ * Snow falling behind the content of its container (position it relative).
+ * The flakes take their color from --snow. Draws nothing when the system asks
+ * for reduced motion, and stops while the window is hidden.
+ */
+export function Snowfall({ density = 1 }: { density?: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const el = canvas.current;
+    const ctx = el?.getContext("2d");
+    if (!el || !ctx || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    type Flake = { x: number; y: number; r: number; speed: number; sway: number; phase: number };
+    let flakes: Flake[] = [];
+    let width = 0;
+    let height = 0;
+    let color = "";
+    const make = (anywhere: boolean): Flake => {
+      const r = 0.6 + Math.random() ** 2 * 1.9;
+      return {
+        x: Math.random() * width,
+        y: anywhere ? Math.random() * height : -4,
+        r,
+        // Bigger flakes are nearer, so they fall faster.
+        speed: 12 + r * 14 + Math.random() * 10,
+        sway: 6 + Math.random() * 14,
+        phase: Math.random() * Math.PI * 2,
+      };
+    };
+    const resize = () => {
+      const ratio = window.devicePixelRatio || 1;
+      width = el.clientWidth;
+      height = el.clientHeight;
+      el.width = Math.round(width * ratio);
+      el.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      color = getComputedStyle(el).getPropertyValue("--snow").trim() || "white";
+      const count = Math.min(220, Math.round(((width * height) / 9000) * density));
+      flakes = Array.from({ length: count }, () => make(true));
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    // The theme can change while it snows.
+    const themes = new MutationObserver(() => {
+      color = getComputedStyle(el).getPropertyValue("--snow").trim() || "white";
+    });
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+    let frame = 0;
+    let last = performance.now();
+    const draw = (now: number) => {
+      // Long gaps (a hidden window) don't make the snow jump.
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = color;
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i]!;
+        f.y += f.speed * dt;
+        f.phase += dt * 0.8;
+        const x = f.x + Math.sin(f.phase) * f.sway;
+        if (f.y - f.r > height) flakes[i] = make(false);
+        ctx.globalAlpha = 0.35 + f.r / 4;
+        ctx.beginPath();
+        ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      themes.disconnect();
+    };
+  }, [density]);
+
+  return <canvas ref={canvas} className="ui-snowfall" aria-hidden />;
+}

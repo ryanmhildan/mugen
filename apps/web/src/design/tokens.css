@@ -1,29 +1,31 @@
 /*
  * Mugen design tokens.
- * Identity: "sumi" warm ink neutrals with a wisteria accent. Mugen (無限)
- * means "without limit"; the mark is one unbroken loop.
+ * Identity: "night" neutrals, near-black without a tint, with a snow-white
+ * accent; the other accents stay a choice in Settings. Mugen (無限) means
+ * "without limit"; the mark is one unbroken loop.
  * Components only read these variables.
  */
 :root {
   color-scheme: dark;
 
-  /* Neutrals: warm ink, from the page background up to the strongest text */
-  --gray-0: #0d0c0b;
-  --gray-50: #121110;
-  --gray-100: #171615;
-  --gray-150: #1c1b19;
-  --gray-200: #23211f;
-  --gray-300: #2d2b28;
-  --gray-400: #3a3733;
-  --gray-500: #57534d;
-  --gray-600: #7d7870;
-  --gray-700: #a6a097;
-  --gray-800: #d3cec6;
-  --gray-900: #f3efe8;
+  /* Neutrals: night, from the window background up to the strongest text */
+  --gray-0: #0a0a0a;
+  --gray-50: #0e0e0e;
+  --gray-100: #141414;
+  --gray-150: #1a1a1a;
+  --gray-200: #202020;
+  --gray-300: #292929;
+  --gray-400: #383838;
+  --gray-500: #555555;
+  --gray-600: #7c7c7c;
+  --gray-700: #a3a3a3;
+  --gray-800: #d4d4d4;
+  --gray-900: #f2f2f2;
 
   /* Semantic colors */
   --bg: var(--gray-0);
-  --bg-sidebar: var(--gray-50);
+  --bg-sidebar: var(--gray-0);
+  --bg-panel: var(--gray-50);         /* the main panel beside the sidebar */
   --surface: var(--gray-100);         /* composer, cards */
   --surface-raised: var(--gray-150);  /* popovers, menus */
   --surface-hover: var(--gray-200);
@@ -38,14 +40,17 @@
   --text-muted: var(--gray-600);
   --text-faint: var(--gray-500);
 
-  /* Wisteria: light enough to carry dark text */
-  --accent: #a593ff;
-  --accent-hover: #b8a9ff;
-  --accent-text: #15112a;
-  --accent-soft: rgb(165 147 255 / 0.14);
-  --accent-strong: #c7bcff;           /* accent as text on dark, links */
-  --mark-from: #c7bcff;
-  --mark-to: #7e67f0;
+  /* Snow: white buttons with dark text */
+  --accent: #f2f2f2;
+  --accent-hover: #ffffff;
+  --accent-text: #0a0a0a;
+  --accent-soft: rgb(242 242 242 / 0.1);
+  --accent-strong: #f2f2f2;           /* accent as text on dark, links */
+  /* The mark: moonlit silver */
+  --mark-from: #e6e6e6;
+  --mark-to: #6e6e6e;
+  /* Falling snow (Settings → Appearance) */
+  --snow: rgb(255 255 255 / 0.55);
 
   --success: #5cc08a;
   --success-soft: rgb(92 192 138 / 0.15);
@@ -123,11 +128,15 @@
 
 /* Accent choices, also shown as swatches. Each is light enough to carry dark text. */
 :root {
+  --accent-snow: #f2f2f2;
   --accent-wisteria: #a593ff;
   --accent-ocean: #6cb6ff;
   --accent-jade: #4fd1a5;
   --accent-amber: #f2b45a;
   --accent-rose: #f38ba8;
+}
+:root[data-accent="wisteria"] {
+  --accent: var(--accent-wisteria);
 }
 :root[data-accent="ocean"] {
   --accent: var(--accent-ocean);
@@ -141,31 +150,34 @@
 :root[data-accent="rose"] {
   --accent: var(--accent-rose);
 }
-:root[data-accent] {
+:root[data-accent]:not([data-accent="snow"]) {
   --accent-hover: color-mix(in oklab, var(--accent) 85%, white);
   --accent-text: #15121c;
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --accent-strong: color-mix(in oklab, var(--accent) 70%, white);
 }
 
-/* Light theme: warm paper instead of ink. */
+/* Light theme: plain paper. */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --gray-0: #f7f5f1;
-  --gray-50: #f1eee8;
+  --gray-0: #f3f3f3;
+  --gray-50: #fafafa;
   --gray-100: #ffffff;
   --gray-150: #ffffff;
-  --gray-200: #ebe7e0;
-  --gray-300: #e0dbd2;
-  --gray-400: #cdc6bb;
-  --gray-500: #a39b8f;
-  --gray-600: #7a7268;
-  --gray-700: #5b544c;
-  --gray-800: #3a3530;
-  --gray-900: #1c1916;
+  --gray-200: #ececec;
+  --gray-300: #e0e0e0;
+  --gray-400: #cbcbcb;
+  --gray-500: #9e9e9e;
+  --gray-600: #737373;
+  --gray-700: #555555;
+  --gray-800: #333333;
+  --gray-900: #141414;
 
   --accent-strong: color-mix(in oklab, var(--accent) 50%, black);
+  --mark-from: #8a8a8a;
+  --mark-to: #2a2a2a;
+  --snow: rgb(120 140 170 / 0.45);
 
   --success: #2f8f5b;
   --success-soft: rgb(47 143 91 / 0.12);
@@ -183,6 +195,14 @@
 
   --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.12), 0 0 0 1px var(--border);
   --shadow-composer: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+/* Snow on paper: the accent turns to ink. */
+:root[data-theme="light"][data-accent="snow"] {
+  --accent: #141414;
+  --accent-hover: #333333;
+  --accent-text: #ffffff;
+  --accent-soft: rgb(20 20 20 / 0.08);
+  --accent-strong: #141414;
 }
 
 /* Text size */

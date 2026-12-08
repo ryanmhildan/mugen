@@ -109,3 +109,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+.ds-snow {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 160px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}

@@ -13,6 +13,7 @@ import {
   MenuSeparator,
   Popover,
   Logo,
+  Snowfall,
   ProviderMark,
   Segmented,
   Spinner,
@@ -160,6 +161,13 @@ export function DesignPage() {
           <ProviderMark provider="claude" size={16} />
           <ProviderMark provider="antigravity" size={16} />
           <ProviderMark provider="codex" size={16} />
+        </div>
+      </Section>
+
+      <Section title="Snowfall">
+        <div className="ds-snow">
+          <Snowfall />
+          <Logo size={40} label="Mugen" />
         </div>
       </Section>
 
