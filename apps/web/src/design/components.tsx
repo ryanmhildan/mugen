@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Check, Orbit, Sparkle } from "lucide-react";
+import { lineDiff } from "./diff.ts";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -207,5 +208,31 @@ export function ProviderMark({ provider, size = 14 }: { provider: "claude" | "an
         <Orbit size={size} color="var(--brand-gemini)" />
       )}
     </span>
+  );
+}
+
+/** A file change as removed and added lines. `oldText` null means a new file. */
+export function DiffView(props: { path: string; oldText: string | null; newText: string; maxLines?: number }) {
+  const lines = lineDiff(props.oldText, props.newText);
+  const max = props.maxLines ?? 400;
+  const added = lines.filter((l) => l.type === "add").length;
+  const removed = lines.filter((l) => l.type === "del").length;
+  return (
+    <div className="ui-diff">
+      <div className="ui-diff__head">
+        <span className="ui-diff__path">{props.path}</span>
+        <span className="ui-diff__stat ui-diff__stat--add">+{added}</span>
+        <span className="ui-diff__stat ui-diff__stat--del">−{removed}</span>
+      </div>
+      <pre className="ui-diff__body">
+        {lines.slice(0, max).map((l, i) => (
+          <div key={i} className={`ui-diff__line ui-diff__line--${l.type}`}>
+            <span className="ui-diff__sign" aria-hidden>{l.type === "add" ? "+" : l.type === "del" ? "−" : " "}</span>
+            {l.text || " "}
+          </div>
+        ))}
+        {lines.length > max && <div className="ui-diff__more">… {lines.length - max} more lines</div>}
+      </pre>
+    </div>
   );
 }

@@ -117,11 +117,55 @@ export interface Thread {
   updatedAt: string;
 }
 
+/** What a tool call does, the same for every provider. */
+export type ToolKind = "read" | "edit" | "execute" | "search" | "fetch" | "think" | "agent" | "other";
+
+/** A change to one file. `oldText` is null for a new file or a full rewrite. */
+export interface FileDiff {
+  path: string;
+  oldText: string | null;
+  newText: string;
+}
+
 export type ThreadEvent =
   | { kind: "user"; text: string }
   | { kind: "assistant"; text: string; model?: string }
-  | { kind: "tool_call"; toolId: string; name: string; input: unknown; title?: string }
-  | { kind: "tool_result"; toolId: string; output: string; isError: boolean }
+  | {
+      kind: "tool_call";
+      toolId: string;
+      /** The provider's own tool name, e.g. Bash or run_command. */
+      name: string;
+      input: unknown;
+      /** Short human description, e.g. "Read src/index.ts". */
+      title?: string;
+      /** Missing on events stored before stage 3: treat as "other". */
+      tool?: ToolKind;
+      /** Files the call works on. */
+      paths?: string[];
+      /** The shell command, for execute calls. */
+      command?: string;
+      /** Planned file changes, when the provider says them up front. */
+      diffs?: FileDiff[];
+    }
+  | {
+      kind: "tool_result";
+      toolId: string;
+      output: string;
+      isError: boolean;
+      /** File changes reported with the result. */
+      diffs?: FileDiff[];
+    }
+  /**
+   * A permission the agent asked for and how it was answered. Mugen answers
+   * from the thread's access level until the approval UI (stage 6).
+   */
+  | {
+      kind: "permission";
+      toolId?: string;
+      title: string;
+      outcome: "allowed" | "denied";
+      reason?: string;
+    }
   | {
       kind: "turn_end";
       ok: boolean;

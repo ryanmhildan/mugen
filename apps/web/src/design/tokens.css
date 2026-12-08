@@ -48,6 +48,12 @@
   --danger: #ef5350;
   --danger-soft: rgb(239 83 80 / 0.12);
 
+  /* Diffs */
+  --diff-add-bg: rgb(63 184 113 / 0.12);
+  --diff-add-text: #8fdcaf;
+  --diff-del-bg: rgb(239 83 80 / 0.12);
+  --diff-del-text: #f4a3a1;
+
   /* Provider marks */
   --brand-claude: #d97757;
   --brand-gemini: #4c8df6;

@@ -584,25 +584,52 @@ button.chip[aria-expanded="true"] {
 .tool[open] .tool__chevron {
   transform: rotate(90deg);
 }
-.tool__name {
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-.tool__arg {
-  overflow: hidden;
+.tool__icon {
+  flex: none;
   color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+}
+.tool__title {
+  overflow: hidden;
+  color: var(--text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tool--error .tool__name,
+.tool__stat {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.tool--error .tool__title,
+.tool--error .tool__icon,
 .tool__status {
   color: var(--danger);
 }
+.tool--denied .tool__title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.tool__detail {
+  margin: var(--space-1) 0 var(--space-2) var(--space-6);
+}
+.tool__detail > * + * {
+  margin-top: var(--space-2);
+}
+.tool__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.tool__prompt {
+  color: var(--text-faint);
+  user-select: none;
+}
+.tool__cmd {
+  color: var(--text);
+  white-space: pre-wrap;
+}
 .tool__body {
   max-height: 320px;
-  margin: var(--space-1) 0 var(--space-2) var(--space-6);
+  margin: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -878,4 +905,19 @@ button.chip[aria-expanded="true"] {
 }
 .settings-wrap {
   position: relative;
+}
+
+.permission {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.permission--denied svg {
+  color: var(--danger);
+}
+.permission__reason {
+  color: var(--text-faint);
 }

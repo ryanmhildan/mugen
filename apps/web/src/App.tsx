@@ -73,8 +73,9 @@ function Workspace({ settings }: { settings: boolean }) {
   }, [state.created]);
 
   useEffect(() => {
-    if (state.error) setPending(null);
-  }, [state.error]);
+    // A message sent while the server is away is lost; let the user send again.
+    if (state.error || !state.connected) setPending(null);
+  }, [state.error, state.connected]);
 
   useEffect(() => {
     if (activeId && !state.threads.some((t) => t.id === activeId)) setActiveId(null);
@@ -152,11 +153,12 @@ function Workspace({ settings }: { settings: boolean }) {
             events={state.events[active.id]}
             live={state.live[active.id] ?? ""}
             send={send}
+            connected={state.connected}
             leading={leading}
           />
         ) : (
           <NewThreadScreen
-            busy={pending !== null}
+            busy={pending !== null || !state.connected}
             leading={leading}
             onStart={(input) => {
               localStorage.setItem(LAST_CWD, input.cwd);
@@ -331,6 +333,7 @@ function ThreadScreen(props: {
   events: StoredEvent[] | undefined;
   live: string;
   send: Send;
+  connected: boolean;
   leading: ReactNode;
 }) {
   const { thread, send } = props;
@@ -355,11 +358,12 @@ function ThreadScreen(props: {
           </IconButton>
         }
       />
-      <Transcript events={props.events} live={props.live} running={thread.running} />
+      <Transcript events={props.events} live={props.live} running={thread.running} cwd={thread.cwd} />
       <Composer
         draft={draft}
         onDraft={setDraft}
         running={thread.running}
+        canSubmit={props.connected}
         onStop={() => send({ t: "turn.interrupt", threadId: thread.id })}
         onSubmit={() => {
           send({ t: "turn.send", threadId: thread.id, text: draft.trim() });

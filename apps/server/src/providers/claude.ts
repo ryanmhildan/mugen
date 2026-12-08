@@ -1,4 +1,5 @@
 import { query, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { describeClaudeTool } from "./claude-tools.ts";
 import { childEnv } from "./cli.ts";
 import { getProviderSettings } from "./settings.ts";
 import type { AdapterEvent, ProviderAdapter, TurnInput } from "./types.ts";
@@ -44,7 +45,13 @@ function* mapMessage(m: SDKMessage): Generator<AdapterEvent> {
         } else if (block.type === "tool_use") {
           yield {
             type: "event",
-            event: { kind: "tool_call", toolId: block.id, name: block.name, input: block.input },
+            event: {
+              kind: "tool_call",
+              toolId: block.id,
+              name: block.name,
+              input: block.input,
+              ...describeClaudeTool(block.name, block.input),
+            },
           };
         }
       }
@@ -72,6 +79,20 @@ function* mapMessage(m: SDKMessage): Generator<AdapterEvent> {
     case "result": {
       const ok = m.subtype === "success" && !m.is_error;
       yield { type: "session", sessionId: m.session_id };
+      // Without an approval prompt, the access level answers every request;
+      // the result lists what it refused.
+      for (const d of m.permission_denials ?? []) {
+        yield {
+          type: "event",
+          event: {
+            kind: "permission",
+            toolId: d.tool_use_id,
+            title: describeClaudeTool(d.tool_name, d.tool_input).title,
+            outcome: "denied",
+            reason: "Not allowed by this thread's access level",
+          },
+        };
+      }
       yield {
         type: "event",
         event: {

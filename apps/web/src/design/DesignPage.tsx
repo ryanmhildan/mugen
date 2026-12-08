@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUp, Plus, Settings, Trash2, Zap } from "lucide-react";
 import {
   Badge,
   Button,
+  DiffView,
   Field,
   IconButton,
   Input,
@@ -157,6 +158,14 @@ export function DesignPage() {
           <ProviderMark provider="claude" size={16} />
           <ProviderMark provider="antigravity" size={16} />
         </div>
+      </Section>
+
+      <Section title="Diff">
+        <DiffView
+          path="src/greet.ts"
+          oldText={'export function greet(name: string) {\n  return "Hello " + name;\n}\n'}
+          newText={'export function greet(name: string) {\n  return `Hello, ${name}!`;\n}\n'}
+        />
       </Section>
 
       <Section title="Menu">

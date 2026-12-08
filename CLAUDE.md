@@ -18,20 +18,29 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 
 - `packages/contracts`: the wire types between server and clients
   (`ClientMessage`, `ServerMessage`, `ThreadEvent`). Clients never see a
-  provider's native messages.
+  provider's native messages. Every tool call carries a shared `tool` kind
+  (read, edit, execute, search, fetch, think, agent, other), `paths`,
+  `command` and `diffs` (`FileDiff`); `permission` events record what the
+  access level allowed or refused. Events stored before stage 3 lack these
+  fields, so readers must treat them as optional.
 - `apps/server`: Node + `ws` + `node:sqlite`.
   - `orchestrator.ts` runs turns, persists `ThreadEvent`s, broadcasts them.
   - `providers/*.ts`: one adapter per provider, each turns its own protocol
     into `AdapterEvent`s (`providers/types.ts`). The orchestrator must not
     branch on provider names.
-    - `claude.ts`: Claude Agent SDK `query()`.
+    - `claude.ts`: Claude Agent SDK `query()`. `claude-tools.ts` maps Claude
+      Code tool inputs (Edit, Write, Bash, ...) to the shared fields; refusals
+      come from `result.permission_denials`. Accept edits still lets Claude
+      Code run file commands such as `mkdir`.
     - `antigravity.ts` + `acp.ts`: spawns `agy acp` per turn and speaks ACP
       (JSON-RPC lines on stdio): initialize → authenticate (`oauth-personal`)
       → `session/new` or `session/resume` → `session/set_mode` →
       `session/set_model` → `session/prompt`. Effort is part of the model id
       (`gemini-4-neon-high`). Access maps to agy modes: plan → `plan`,
       acceptEdits → `auto` + refuse permission requests, full access → `auto`
-      + allow them.
+      + allow them. agy's own `auto` mode decides which commands need a
+      request (it ran `git init` without one). Diffs arrive in the completed
+      `tool_call_update` content, with paths like `/C:/...`.
     - `agy` must be 1.5.1 or newer (`agy update`). Lookup order: binary path
       from Settings, `MUGEN_AGY_PATH`, `%LOCALAPPDATA%\agy\bin`,
       `~/.local/bin`, PATH.
@@ -49,7 +58,7 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   - `src/design/`: the design system. `tokens.css` (colors, type, space,
     radius, motion), `base.css`, `components.css` + `components.tsx`
     (Button, IconButton, Input, Field, Switch, Segmented, Badge, Kbd, Spinner,
-    Popover, MenuItem, ProviderMark). Catalog page at `#/design`.
+    Popover, MenuItem, ProviderMark, DiffView). `diff.ts` is the line diff. Catalog page at `#/design`.
   - `src/app/`: workspace screens (Sidebar, Composer, Pickers, Transcript,
     Settings at `#/settings`; `providers.ts` gives provider names and on/off) and
     `app.css` for their layout.
@@ -83,7 +92,7 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 
 1. ✅ Server, threads in SQLite, Claude adapter, streaming web UI, resume.
 2. ✅ Antigravity adapter: ACP client over `agy acp`, Gemini 4 Neon/Carbon/Hydrogen.
-3. Shared event model for tool calls, permission requests and diffs.
+3. ✅ Shared event model for tool calls, permission requests and diffs.
 4. Switch provider mid-thread (hand the transcript over as context), plus a
    Research → Review → Execute mode.
 5. Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.

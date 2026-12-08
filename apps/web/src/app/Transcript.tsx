@@ -1,21 +1,68 @@
 import { useEffect, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ChevronRight, CircleAlert, CircleCheck } from "lucide-react";
-import type { StoredEvent } from "@mugen/contracts";
-import { Spinner } from "../design/components.tsx";
+import {
+  Bot,
+  Brain,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  FilePen,
+  FileText,
+  Globe,
+  Search,
+  ShieldX,
+  SquareTerminal,
+  Wrench,
+} from "lucide-react";
+import type { FileDiff, StoredEvent, ThreadEvent, ToolKind } from "@mugen/contracts";
+import { Badge, DiffView, Spinner } from "../design/components.tsx";
 import { toolSummary, truncate } from "./format.ts";
 
-export function Transcript(props: { events: StoredEvent[] | undefined; live: string; running: boolean }) {
-  const { events, live, running } = props;
+type ToolCall = Extract<ThreadEvent, { kind: "tool_call" }>;
+type ToolResult = Extract<ThreadEvent, { kind: "tool_result" }>;
+type Permission = Extract<ThreadEvent, { kind: "permission" }>;
+
+const ICONS: Record<ToolKind, typeof Wrench> = {
+  read: FileText,
+  edit: FilePen,
+  execute: SquareTerminal,
+  search: Search,
+  fetch: Globe,
+  think: Brain,
+  agent: Bot,
+  other: Wrench,
+};
+
+/** Paths inside the project are shown relative to it. */
+function relative(text: string, cwd: string): string {
+  const parts = cwd.split(/[\\/]+/).filter(Boolean);
+  if (parts.length === 0) return text;
+  // Either slash style, any case (Windows paths).
+  const pattern = parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]");
+  return text.replace(new RegExp(`/?${pattern}[\\\\/]?`, "gi"), "");
+}
+
+export function Transcript(props: {
+  events: StoredEvent[] | undefined;
+  live: string;
+  running: boolean;
+  cwd: string;
+}) {
+  const { events, live, running, cwd } = props;
   const scroller = useRef<HTMLDivElement>(null);
 
-  const results = useMemo(() => {
-    const map = new Map<string, { output: string; isError: boolean }>();
+  const { results, permissions, toolIds } = useMemo(() => {
+    const results = new Map<string, ToolResult>();
+    const permissions = new Map<string, Permission>();
+    const toolIds = new Set<string>();
     for (const e of events ?? []) {
-      if (e.event.kind === "tool_result") map.set(e.event.toolId, e.event);
+      const ev = e.event;
+      if (ev.kind === "tool_result") results.set(ev.toolId, ev);
+      if (ev.kind === "tool_call") toolIds.add(ev.toolId);
+      if (ev.kind === "permission" && ev.toolId) permissions.set(ev.toolId, ev);
     }
-    return map;
+    return { results, permissions, toolIds };
   }, [events]);
 
   useEffect(() => {
@@ -39,22 +86,27 @@ export function Transcript(props: { events: StoredEvent[] | undefined; live: str
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{ev.text}</ReactMarkdown>
                 </div>
               );
-            case "tool_call": {
-              const result = results.get(ev.toolId);
+            case "tool_call":
               return (
-                <details key={e.seq} className={`tool ${result?.isError ? "tool--error" : ""}`}>
-                  <summary>
-                    <ChevronRight size={13} className="tool__chevron" />
-                    <span className="tool__name">{ev.name}</span>
-                    <span className="tool__arg">{ev.title ?? toolSummary(ev.input)}</span>
-                    {!result && running && <Spinner size={10} />}
-                    {result?.isError && <CircleAlert size={13} className="tool__status" />}
-                  </summary>
-                  <pre className="tool__body">{JSON.stringify(ev.input, null, 2)}</pre>
-                  {result && <pre className="tool__body tool__out">{truncate(result.output, 4000) || "(no output)"}</pre>}
-                </details>
+                <ToolRow
+                  key={e.seq}
+                  call={ev}
+                  result={results.get(ev.toolId)}
+                  permission={permissions.get(ev.toolId)}
+                  running={running}
+                  cwd={cwd}
+                />
               );
-            }
+            case "permission":
+              // Shown on its tool row when there is one.
+              if (ev.toolId && toolIds.has(ev.toolId)) return null;
+              return (
+                <div key={e.seq} className={`permission permission--${ev.outcome}`}>
+                  <ShieldX size={13} />
+                  {ev.outcome === "denied" ? "Blocked" : "Allowed"}: {relative(ev.title, cwd)}
+                  {ev.reason && <span className="permission__reason">· {ev.reason}</span>}
+                </div>
+              );
             case "tool_result":
               return null;
             case "turn_end":
@@ -79,5 +131,79 @@ export function Transcript(props: { events: StoredEvent[] | undefined; live: str
         )}
       </div>
     </div>
+  );
+}
+
+function ToolRow(props: {
+  call: ToolCall;
+  result: ToolResult | undefined;
+  permission: Permission | undefined;
+  running: boolean;
+  cwd: string;
+}) {
+  const { call, result, permission, cwd } = props;
+  const tool = call.tool ?? "other";
+  const Icon = ICONS[tool];
+  const title = relative(call.title ?? (toolSummary(call.input) || call.name), cwd);
+  const denied = permission?.outcome === "denied";
+  const failed = result?.isError && !denied;
+  // Reported changes are the truth; planned ones show until the result arrives.
+  const diffs: FileDiff[] = result?.diffs ?? call.diffs ?? [];
+  const output = result?.output ?? "";
+
+  return (
+    <details className={`tool ${failed ? "tool--error" : ""} ${denied ? "tool--denied" : ""}`}>
+      <summary>
+        <ChevronRight size={13} className="tool__chevron" />
+        <Icon size={14} className="tool__icon" />
+        <span className="tool__title">{title}</span>
+        {diffs.length > 0 && <DiffStat diffs={diffs} />}
+        <span className="spacer" />
+        {!result && !denied && props.running && <Spinner size={10} />}
+        {denied && <Badge tone="danger">Blocked</Badge>}
+        {failed && <CircleAlert size={13} className="tool__status" />}
+      </summary>
+      <div className="tool__detail">
+        {denied && permission?.reason && <p className="tool__note">{permission.reason}</p>}
+        {tool === "execute" && call.command && (
+          <pre className="tool__body tool__cmd">
+            <span className="tool__prompt">$ </span>
+            {call.command}
+            {output && `\n\n${truncate(output, 4000)}`}
+          </pre>
+        )}
+        {diffs.map((d, i) => (
+          <DiffView key={i} path={relative(d.path, cwd)} oldText={d.oldText} newText={d.newText} />
+        ))}
+        {tool !== "execute" && diffs.length === 0 && (
+          <>
+            <pre className="tool__body">{JSON.stringify(call.input, null, 2)}</pre>
+            {result && <pre className="tool__body tool__out">{truncate(output, 4000) || "(no output)"}</pre>}
+          </>
+        )}
+        {tool !== "execute" && diffs.length > 0 && result?.isError && (
+          <pre className="tool__body tool__out">{truncate(output, 4000)}</pre>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function DiffStat({ diffs }: { diffs: FileDiff[] }) {
+  let add = 0;
+  let del = 0;
+  for (const d of diffs) {
+    const before = d.oldText ? d.oldText.split("\n") : [];
+    const after = d.newText.split("\n");
+    // Cheap count for the summary; the full diff is computed when opened.
+    const common = new Set(before);
+    add += after.filter((l) => !common.has(l)).length;
+    const next = new Set(after);
+    del += before.filter((l) => !next.has(l)).length;
+  }
+  return (
+    <span className="tool__stat">
+      <span className="ui-diff__stat--add">+{add}</span> <span className="ui-diff__stat--del">−{del}</span>
+    </span>
   );
 }

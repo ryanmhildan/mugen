@@ -164,7 +164,7 @@ const MODE_ICONS: Record<PermissionMode, typeof Eye> = {
 
 const MODE_HINTS: Record<PermissionMode, string> = {
   plan: "Reads and plans. Changes nothing.",
-  acceptEdits: "Edits files. Commands that change things are refused.",
+  acceptEdits: "Edits files and runs file commands like mkdir. Other commands are refused.",
   bypassPermissions: "Edits files and runs commands without asking.",
 };
 

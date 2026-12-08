@@ -1,4 +1,4 @@
-import { effortFor, type PermissionMode, type ThreadEvent } from "@mugen/contracts";
+import { effortFor, type FileDiff, type PermissionMode, type ThreadEvent, type ToolKind } from "@mugen/contracts";
 import { join } from "node:path";
 import { AcpConnection } from "./acp.ts";
 import { installCandidates, parseVersion, run, versionAtLeast } from "./cli.ts";
@@ -63,6 +63,53 @@ function textOf(content: unknown): string {
     .join("\n");
 }
 
+/** agy reports some paths as /C:/x/y; make them ordinary paths again. */
+const cleanPath = (p: string) => (/^\/[A-Za-z]:\//.test(p) ? p.slice(1).replace(/\//g, "\\") : p);
+
+/** ACP tool kinds → Mugen's. */
+const KINDS: Record<string, ToolKind> = {
+  read: "read",
+  edit: "edit",
+  delete: "edit",
+  move: "edit",
+  execute: "execute",
+  search: "search",
+  fetch: "fetch",
+  think: "think",
+  switch_mode: "think",
+};
+
+function diffsOf(content: unknown): FileDiff[] | undefined {
+  if (!Array.isArray(content)) return undefined;
+  const diffs = content
+    .filter((c: any) => c?.type === "diff" && typeof c.path === "string")
+    .map((c: any) => ({ path: cleanPath(c.path), oldText: c.oldText ?? null, newText: String(c.newText ?? "") }));
+  return diffs.length ? diffs : undefined;
+}
+
+/** The shared fields of an ACP tool call. */
+export function describeAcpTool(u: any): Extract<ThreadEvent, { kind: "tool_call" }> {
+  const tool = KINDS[u?.kind] ?? "other";
+  const input = u?.rawInput ?? u?.args ?? {};
+  const paths: string[] = Array.isArray(u?.locations)
+    ? u.locations.map((l: any) => l?.path).filter((p: unknown): p is string => typeof p === "string").map(cleanPath)
+    : [];
+  const command = tool === "execute" && typeof input.CommandLine === "string" ? input.CommandLine : undefined;
+  const verb = tool === "read" ? "Read" : tool === "edit" ? "Edit" : null;
+  const title = verb && paths[0] ? `${verb} ${paths[0]}` : (command ?? u?.title ?? u?.name ?? "Tool");
+  return {
+    kind: "tool_call",
+    toolId: String(u?.toolCallId),
+    name: u?.name ?? u?.kind ?? "tool",
+    input,
+    title,
+    tool,
+    ...(paths.length ? { paths } : {}),
+    ...(command ? { command } : {}),
+    ...(diffsOf(u?.content) ? { diffs: diffsOf(u?.content) } : {}),
+  };
+}
+
 export const antigravityAdapter: ProviderAdapter = {
   id: "antigravity",
 
@@ -103,22 +150,22 @@ export const antigravityAdapter: ProviderAdapter = {
           if (!seenTools.has(id)) {
             seenTools.add(id);
             flushText();
-            const event: ThreadEvent = {
-              kind: "tool_call",
-              toolId: id,
-              name: u.name ?? u.kind ?? "tool",
-              input: u.rawInput ?? u.args ?? {},
-              ...(u.title ? { title: u.title } : {}),
-            };
-            push({ type: "event", event });
+            push({ type: "event", event: describeAcpTool(u) });
           }
           if ((u.status === "completed" || u.status === "failed") && !finishedTools.has(id)) {
             finishedTools.add(id);
             const output =
               typeof u.rawOutput === "string" ? u.rawOutput : textOf(u.content) || (u.rawOutput ? JSON.stringify(u.rawOutput) : "");
+            const diffs = diffsOf(u.content);
             push({
               type: "event",
-              event: { kind: "tool_result", toolId: id, output, isError: u.status === "failed" },
+              event: {
+                kind: "tool_result",
+                toolId: id,
+                output,
+                isError: u.status === "failed",
+                ...(diffs ? { diffs } : {}),
+              },
             });
           }
           return;
@@ -131,6 +178,17 @@ export const antigravityAdapter: ProviderAdapter = {
       const options: PermissionOption[] = params?.options ?? [];
       const pick = (kinds: string[]) => options.find((o) => kinds.includes(o.kind));
       const choice = policy.allow ? pick(["allow_once", "allow_always"]) : pick(["reject_once", "reject_always"]);
+      const call = params?.toolCall ? describeAcpTool(params.toolCall) : undefined;
+      push({
+        type: "event",
+        event: {
+          kind: "permission",
+          ...(call ? { toolId: call.toolId } : {}),
+          title: call?.title ?? "Permission request",
+          outcome: policy.allow ? "allowed" : "denied",
+          reason: policy.allow ? "Full access" : "Not allowed by this thread's access level",
+        },
+      });
       return choice
         ? { outcome: { outcome: "selected", optionId: choice.optionId } }
         : { outcome: { outcome: "cancelled" } };
