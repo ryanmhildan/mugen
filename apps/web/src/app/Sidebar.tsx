@@ -1,0 +1,91 @@
+import { useMemo, useState } from "react";
+import { PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
+import type { Thread } from "@mugen/contracts";
+import { IconButton, Spinner } from "../design/components.tsx";
+import { folderName, initials, relativeTime } from "./format.ts";
+
+export function Sidebar(props: {
+  threads: Thread[];
+  activeId: string | null;
+  connected: boolean;
+  onSelect: (id: string) => void;
+  onNew: () => void;
+  onCollapse: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const threads = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return props.threads;
+    return props.threads.filter(
+      (t) => t.title.toLowerCase().includes(q) || t.cwd.toLowerCase().includes(q),
+    );
+  }, [props.threads, query]);
+
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-head">
+        <IconButton label="Hide sidebar" onClick={props.onCollapse}>
+          <PanelLeft size={16} />
+        </IconButton>
+        <span className="sidebar-brand">Mugen</span>
+      </div>
+
+      <div className="sidebar-search">
+        <Search size={16} aria-hidden />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search"
+          aria-label="Search threads"
+        />
+        <IconButton label="New thread" onClick={props.onNew}>
+          <SquarePen size={16} />
+        </IconButton>
+      </div>
+
+      <nav className="thread-list" aria-label="Threads">
+        {threads.length > 0 && <div className="sidebar-section">Recent</div>}
+        {query && threads.length === 0 && <p className="sidebar-empty">No thread matches.</p>}
+        {threads.map((t) => {
+          const project = folderName(t.cwd);
+          return (
+            <button
+              key={t.id}
+              className="thread-row"
+              aria-current={t.id === props.activeId ? "page" : undefined}
+              onClick={() => props.onSelect(t.id)}
+              title={`${t.title}\n${t.cwd}`}
+            >
+              <span className="thread-row__tag" aria-hidden>{initials(project)}</span>
+              <span className="thread-row__title">{t.title}</span>
+              <span className="thread-row__time">
+                {t.running ? <Spinner size={10} /> : relativeTime(t.updatedAt)}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="sidebar-shelf">
+        <span>All threads</span>
+        <span className="sidebar-count">{props.threads.length}</span>
+      </div>
+
+      <div className="sidebar-foot">
+        <a className="ui-icon-btn" href="#/settings" aria-label="Settings" title="Settings">
+          <Settings size={16} />
+        </a>
+        <a className="ui-icon-btn" href="#/design" aria-label="Design system" title="Design system">
+          <Palette size={16} />
+        </a>
+        <span className="spacer" />
+        <span
+          className={`conn__dot ${props.connected ? "on" : ""}`}
+          role="status"
+          aria-label={props.connected ? "Connected to the Mugen server" : "Reconnecting to the Mugen server"}
+          title={props.connected ? "Connected to the Mugen server" : "Reconnecting…"}
+        />
+      </div>
+    </aside>
+  );
+}

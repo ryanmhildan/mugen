@@ -1,0 +1,234 @@
+import { homedir } from "node:os";
+import {
+  PROVIDERS,
+  type ProviderAction,
+  type ProviderId,
+  type ProviderInfo,
+  type ProviderSettings,
+  type ProviderStatus,
+  type ServerMessage,
+} from "@mugen/contracts";
+import { AcpConnection } from "./acp.ts";
+import { AGY_MIN_VERSION, locateAgy } from "./antigravity.ts";
+import { openTerminal, parseVersion, run, versionAtLeast } from "./cli.ts";
+import { getProviderSettings, updateProviderSettings } from "./settings.ts";
+
+// Settings → Providers: what is installed, who is signed in, and the actions
+// that hand over to each CLI's own flows. Mugen only reads what the CLIs report
+// about themselves; it never reads or stores their credentials.
+
+const now = () => new Date().toISOString();
+
+const empty = (message: string): ProviderStatus => ({
+  installed: false,
+  version: null,
+  binary: null,
+  compatible: false,
+  signedIn: null,
+  account: null,
+  plan: null,
+  message,
+  checkedAt: now(),
+});
+
+function claudeBin(): string {
+  return getProviderSettings("claude").binaryPath || "claude";
+}
+
+const PLAN_NAMES: Record<string, string> = {
+  free: "Claude Free",
+  pro: "Claude Pro Subscription",
+  max: "Claude Max Subscription",
+  team: "Claude Team",
+  enterprise: "Claude Enterprise",
+};
+
+async function checkClaude(): Promise<ProviderStatus> {
+  const bin = claudeBin();
+  const version = await run(bin, ["--version"]);
+  if (version.notFound) {
+    return empty("Claude Code was not found. Install it, or set its path below.");
+  }
+  // `auth status` prints JSON, and exits non-zero when signed out.
+  const auth = await run(bin, ["auth", "status"]);
+  let info: { loggedIn?: boolean; email?: string; subscriptionType?: string; authMethod?: string } = {};
+  try {
+    info = JSON.parse(auth.stdout);
+  } catch {
+    // Older versions print text; treat as unknown.
+  }
+  const signedIn = typeof info.loggedIn === "boolean" ? info.loggedIn : null;
+  return {
+    installed: true,
+    version: parseVersion(version.stdout),
+    binary: bin,
+    compatible: true,
+    signedIn,
+    account: info.email ?? null,
+    plan: info.subscriptionType
+      ? (PLAN_NAMES[info.subscriptionType] ?? info.subscriptionType)
+      : info.authMethod === "api-key"
+        ? "API key"
+        : null,
+    message: signedIn === false ? "Not signed in. Sign in to use Claude." : null,
+    checkedAt: now(),
+  };
+}
+
+async function checkAntigravity(): Promise<ProviderStatus> {
+  const found = await locateAgy();
+  if (!found) return empty("Antigravity CLI (agy) was not found. Install Antigravity, or set its path below.");
+
+  const base = {
+    installed: true,
+    version: found.version,
+    binary: found.bin,
+    account: null,
+    plan: null,
+    checkedAt: now(),
+  };
+  if (!found.version || !versionAtLeast(found.version, AGY_MIN_VERSION)) {
+    return {
+      ...base,
+      compatible: false,
+      signedIn: null,
+      message: `Version ${found.version ?? "unknown"} is too old for Mugen. Update to ${AGY_MIN_VERSION} or newer.`,
+    };
+  }
+
+  // `authenticate` returns at once with the plan when a sign-in exists.
+  const conn = new AcpConnection(found.bin, ["acp"], homedir());
+  try {
+    const signedIn = await Promise.race([
+      (async () => {
+        await conn.request("initialize", {
+          protocolVersion: 1,
+          clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+          clientInfo: { name: "mugen", version: "0.1.0" },
+        });
+        const auth = await conn.request("authenticate", { methodId: "oauth-personal" });
+        return { ok: true as const, plan: auth?._meta?.antigravity?.tier?.name as string | undefined };
+      })(),
+      new Promise<{ ok: false }>((resolve) => setTimeout(() => resolve({ ok: false }), 15_000)),
+    ]);
+    return {
+      ...base,
+      compatible: true,
+      signedIn: signedIn.ok,
+      account: signedIn.ok ? "Google account" : null,
+      plan: signedIn.ok ? (signedIn.plan ?? null) : null,
+      message: signedIn.ok ? null : "Not signed in. Sign in to use Antigravity.",
+    };
+  } catch (err) {
+    return {
+      ...base,
+      compatible: true,
+      signedIn: false,
+      message: err instanceof Error ? err.message : String(err),
+    };
+  } finally {
+    await conn.close();
+  }
+}
+
+const CHECKS: Record<ProviderId, () => Promise<ProviderStatus>> = {
+  claude: checkClaude,
+  antigravity: checkAntigravity,
+};
+
+export class ProviderRegistry {
+  private status = new Map<ProviderId, ProviderStatus>();
+  private busy = new Map<ProviderId, ProviderInfo["busy"]>();
+
+  constructor(private broadcast: (msg: ServerMessage) => void) {}
+
+  list(): ProviderInfo[] {
+    return PROVIDERS.map((p) => ({
+      id: p.id,
+      label: p.label,
+      settings: getProviderSettings(p.id),
+      status: this.status.get(p.id) ?? null,
+      busy: this.busy.get(p.id) ?? null,
+    }));
+  }
+
+  isEnabled(id: ProviderId): boolean {
+    return getProviderSettings(id).enabled;
+  }
+
+  private publish(): void {
+    this.broadcast({ t: "providers", providers: this.list() });
+  }
+
+  async refresh(ids: ProviderId[] = PROVIDERS.map((p) => p.id)): Promise<void> {
+    await Promise.all(
+      ids.map(async (id) => {
+        if (this.busy.get(id)) return;
+        this.busy.set(id, "checking");
+        this.publish();
+        try {
+          this.status.set(id, await CHECKS[id]());
+        } finally {
+          this.busy.delete(id);
+          this.publish();
+        }
+      }),
+    );
+  }
+
+  updateSettings(id: ProviderId, patch: Partial<ProviderSettings>): void {
+    const before = getProviderSettings(id);
+    const after = updateProviderSettings(id, patch);
+    this.publish();
+    if (before.binaryPath !== after.binaryPath) void this.refresh([id]);
+  }
+
+  async act(id: ProviderId, action: ProviderAction): Promise<void> {
+    if (this.busy.get(id)) throw new Error("Wait for the current check to finish.");
+    const status = this.status.get(id);
+    const bin = status?.binary ?? (id === "claude" ? claudeBin() : null);
+    if (!bin) throw new Error("Install the CLI first, or set its path.");
+
+    if (action === "signIn" || action === "signOut") {
+      if (id === "claude") {
+        if (action === "signIn") {
+          openTerminal(bin, ["auth", "login"]);
+          this.notice("Finish signing in to Claude in the terminal window, then press Refresh.");
+          return;
+        }
+        this.busy.set(id, "signOut");
+        this.publish();
+        const result = await run(bin, ["auth", "logout"]);
+        this.busy.delete(id);
+        if (!result.ok) throw new Error(`Sign out failed: ${(result.stderr || result.stdout).trim()}`);
+        this.notice("Signed out of Claude.");
+        await this.refresh([id]);
+        return;
+      }
+      // agy signs in, switches and signs out inside its own CLI.
+      openTerminal(bin, []);
+      this.notice(
+        action === "signIn"
+          ? "Sign in to Antigravity in the terminal window, then press Refresh."
+          : "In the Antigravity window, type /logout to sign out or switch account, then press Refresh.",
+      );
+      return;
+    }
+
+    // update: each CLI's own updater.
+    this.busy.set(id, "update");
+    this.publish();
+    const result = await run(bin, ["update"], 5 * 60_000);
+    this.busy.delete(id);
+    this.publish();
+    if (!result.ok) {
+      throw new Error(`Update failed: ${(result.stderr || result.stdout).trim().split("\n").slice(-2).join(" ")}`);
+    }
+    this.notice(`${PROVIDERS.find((p) => p.id === id)?.label} is up to date.`);
+    await this.refresh([id]);
+  }
+
+  private notice(message: string): void {
+    this.broadcast({ t: "notice", message });
+  }
+}

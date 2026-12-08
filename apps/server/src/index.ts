@@ -1,0 +1,85 @@
+import { createServer } from "node:http";
+import { WebSocketServer, WebSocket } from "ws";
+import type { ClientMessage, ServerMessage } from "@mugen/contracts";
+import { DATA_DIR } from "./db.ts";
+import { Orchestrator } from "./orchestrator.ts";
+import { ProviderRegistry } from "./providers/registry.ts";
+
+const PORT = Number(process.env.MUGEN_PORT ?? 4870);
+// Local only for now. Remote access needs authentication first.
+const HOST = "127.0.0.1";
+
+const http = createServer((_req, res) => {
+  res.writeHead(200, { "content-type": "text/plain" });
+  res.end("Mugen server is running. Open the web app to use it.\n");
+});
+const wss = new WebSocketServer({ server: http, path: "/ws" });
+
+const send = (ws: WebSocket, msg: ServerMessage) => {
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+};
+const broadcast = (msg: ServerMessage) => {
+  for (const client of wss.clients) send(client, msg);
+};
+
+const orchestrator = new Orchestrator(broadcast);
+const providers = new ProviderRegistry(broadcast);
+void providers.refresh();
+
+const fail = (ws: WebSocket) => (err: unknown) =>
+  send(ws, { t: "error", message: err instanceof Error ? err.message : String(err) });
+
+function handle(ws: WebSocket, msg: ClientMessage): void {
+  switch (msg.t) {
+    case "threads.list":
+      return send(ws, { t: "threads", threads: orchestrator.listThreads() });
+    case "thread.create": {
+      const thread = orchestrator.createThread(msg);
+      return send(ws, { t: "thread.created", thread });
+    }
+    case "thread.open":
+      return send(ws, {
+        t: "history",
+        threadId: msg.threadId,
+        events: orchestrator.history(msg.threadId),
+      });
+    case "thread.update":
+      return orchestrator.updateThread(msg.threadId, msg);
+    case "thread.delete":
+      return orchestrator.deleteThread(msg.threadId);
+    case "turn.send":
+      return orchestrator.sendTurn(msg.threadId, msg.text);
+    case "turn.interrupt":
+      return orchestrator.interrupt(msg.threadId);
+    case "providers.list":
+      return send(ws, { t: "providers", providers: providers.list() });
+    case "providers.refresh":
+      void providers.refresh(msg.id ? [msg.id] : undefined).catch(fail(ws));
+      return;
+    case "provider.settings":
+      return providers.updateSettings(msg.id, msg.patch);
+    case "provider.action":
+      void providers.act(msg.id, msg.action).catch(fail(ws));
+      return;
+  }
+}
+
+wss.on("connection", (ws, req) => {
+  // Browsers send an Origin; only accept our own local pages.
+  const origin = req.headers.origin;
+  if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    ws.close(1008, "Origin not allowed");
+    return;
+  }
+  ws.on("message", (raw) => {
+    try {
+      handle(ws, JSON.parse(String(raw)) as ClientMessage);
+    } catch (err) {
+      send(ws, { t: "error", message: err instanceof Error ? err.message : String(err) });
+    }
+  });
+});
+
+http.listen(PORT, HOST, () => {
+  console.log(`Mugen server on http://${HOST}:${PORT} (data: ${DATA_DIR})`);
+});

@@ -1,0 +1,211 @@
+import {
+  useEffect,
+  useRef,
+  type ButtonHTMLAttributes,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import { Check, Orbit, Sparkle } from "lucide-react";
+
+const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "accent" | "secondary" | "ghost" | "danger";
+  size?: "sm" | "md";
+  icon?: ReactNode;
+};
+
+export function Button({ variant = "secondary", size = "md", icon, className, children, ...rest }: ButtonProps) {
+  return (
+    <button
+      type="button"
+      className={cx("ui-btn", `ui-btn--${variant}`, size === "sm" && "ui-btn--sm", className)}
+      {...rest}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  label: string;
+  size?: "sm" | "md";
+  tone?: "plain" | "round" | "solid";
+  pressed?: boolean;
+};
+
+export function IconButton({ label, size = "md", tone = "plain", pressed, className, children, ...rest }: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      className={cx("ui-icon-btn", size === "sm" && "ui-icon-btn--sm", tone !== "plain" && `ui-icon-btn--${tone}`, className)}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="ui-kbd">{children}</kbd>;
+}
+
+export function Badge(props: { tone?: "neutral" | "accent" | "success" | "danger"; dot?: boolean; children: ReactNode }) {
+  const { tone = "neutral", dot, children } = props;
+  return (
+    <span className={cx("ui-badge", tone !== "neutral" && `ui-badge--${tone}`)}>
+      {dot && <span className="ui-badge__dot" />}
+      {children}
+    </span>
+  );
+}
+
+export function Switch(props: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={props.checked}
+      aria-label={props.label}
+      disabled={props.disabled}
+      className="ui-switch"
+      onClick={() => props.onChange(!props.checked)}
+    />
+  );
+}
+
+export function Spinner({ size = 12, label = "Working" }: { size?: number; label?: string }) {
+  return <span className="ui-spinner" role="status" aria-label={label} style={{ width: size, height: size }} />;
+}
+
+export function Field(props: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="ui-field">
+      <span className="ui-field__label">{props.label}</span>
+      {props.children}
+      {props.hint && <span className="ui-field__hint">{props.hint}</span>}
+    </label>
+  );
+}
+
+export function Input({ className, ...rest }: ComponentProps<"input">) {
+  return <input className={cx("ui-input", className)} spellCheck={false} {...rest} />;
+}
+
+export function Segmented<T extends string>(props: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; icon?: ReactNode }[];
+  label: string;
+}) {
+  return (
+    <div className="ui-segmented" role="group" aria-label={props.label}>
+      {props.options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === props.value}
+          onClick={() => props.onChange(o.value)}
+        >
+          {o.icon}
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A panel anchored to its trigger. Closes on Escape and on a click outside.
+ * The caller owns `open`, so the trigger can be any element.
+ */
+export function Popover(props: {
+  open: boolean;
+  onClose: () => void;
+  trigger: ReactNode;
+  side?: "top" | "bottom";
+  align?: "start" | "end";
+  width?: number;
+  children: ReactNode;
+}) {
+  const { open, onClose, side = "bottom", align = "start" } = props;
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, onClose]);
+
+  return (
+    <div className="ui-popover-anchor" ref={root}>
+      {props.trigger}
+      {open && (
+        <div
+          className={cx("ui-popover", `ui-popover--${side}`, `ui-popover--${align}`)}
+          style={props.width ? { width: props.width } : undefined}
+        >
+          {props.children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return <div className="ui-menu-label">{children}</div>;
+}
+
+export function MenuSeparator() {
+  return <div className="ui-menu-sep" role="separator" />;
+}
+
+export function MenuItem(props: {
+  icon?: ReactNode;
+  label: ReactNode;
+  hint?: ReactNode;
+  selected?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={props.selected ?? false}
+      className="ui-menu-item"
+      onClick={props.onSelect}
+    >
+      {props.icon}
+      <span className="ui-menu-item__label">{props.label}</span>
+      {props.selected && <Check size={14} className="ui-menu-item__check" />}
+      {props.hint}
+    </button>
+  );
+}
+
+/** Neutral marks for each provider. Not the vendors' logos. */
+export function ProviderMark({ provider, size = 14 }: { provider: "claude" | "antigravity"; size?: number }) {
+  return (
+    <span className="ui-provider" aria-hidden>
+      {provider === "claude" ? (
+        <Sparkle size={size} color="var(--brand-claude)" fill="var(--brand-claude)" />
+      ) : (
+        <Orbit size={size} color="var(--brand-gemini)" />
+      )}
+    </span>
+  );
+}

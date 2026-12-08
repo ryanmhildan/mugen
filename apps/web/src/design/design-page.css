@@ -1,0 +1,111 @@
+.ds {
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--space-8) var(--space-6) 80px;
+}
+.ds > * {
+  max-width: 920px;
+  margin-inline: auto;
+}
+.ds-head h1 {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+.ds-head p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.ds code {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.ds-section {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: var(--space-6);
+  padding: var(--space-6) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ds-section h2 {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+.ds-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.ds-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ds-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ds-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+}
+.ds-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ds-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+.ds-swatch {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.ds-swatch__chip {
+  grid-row: span 2;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.ds-type {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.ds-radius {
+  display: grid;
+  place-items: end start;
+  width: 120px;
+  height: 72px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.ds-square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+@media (max-width: 720px) {
+  .ds-section {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+  .ds-grid {
+    grid-template-columns: 1fr;
+  }
+}

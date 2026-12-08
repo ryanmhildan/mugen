@@ -1,0 +1,21 @@
+{
+  "name": "mugen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One desktop for your coding agents: Claude Code, Antigravity and more, on the subscriptions you already have.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c blue,magenta \"npm run dev -w @mugen/server\" \"npm run dev -w @mugen/web\"",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { ClientMessage, ProviderInfo, ServerMessage, StoredEvent, Thread } from "@mugen/contracts";
+
+interface State {
+  connected: boolean;
+  threads: Thread[];
+  events: Record<string, StoredEvent[]>;
+  /** Assistant text still streaming in, per thread. */
+  live: Record<string, string>;
+  error: string | null;
+  /** Information to show briefly, such as what to do after a sign-in window opens. */
+  notice: string | null;
+  created: Thread | null;
+  providers: ProviderInfo[];
+}
+
+type Action =
+  | { type: "connected"; value: boolean }
+  | { type: "server"; msg: ServerMessage }
+  | { type: "clearError" }
+  | { type: "clearNotice" }
+  | { type: "clearCreated" };
+
+const initial: State = {
+  connected: false,
+  threads: [],
+  events: {},
+  live: {},
+  error: null,
+  notice: null,
+  created: null,
+  providers: [],
+};
+
+const sortThreads = (threads: Thread[]) =>
+  [...threads].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+function reducer(state: State, action: Action): State {
+  if (action.type === "connected") return { ...state, connected: action.value };
+  if (action.type === "clearError") return { ...state, error: null };
+  if (action.type === "clearNotice") return { ...state, notice: null };
+  if (action.type === "clearCreated") return { ...state, created: null };
+
+  const msg = action.msg;
+  switch (msg.t) {
+    case "threads":
+      return { ...state, threads: sortThreads(msg.threads) };
+    case "thread":
+    case "thread.created": {
+      const rest = state.threads.filter((t) => t.id !== msg.thread.id);
+      return {
+        ...state,
+        threads: sortThreads([...rest, msg.thread]),
+        created: msg.t === "thread.created" ? msg.thread : state.created,
+        live: msg.thread.running ? state.live : { ...state.live, [msg.thread.id]: "" },
+      };
+    }
+    case "thread.deleted":
+      return { ...state, threads: state.threads.filter((t) => t.id !== msg.threadId) };
+    case "history":
+      return { ...state, events: { ...state.events, [msg.threadId]: msg.events } };
+    case "event": {
+      const list = state.events[msg.threadId];
+      // Events for a thread we never opened are fetched with its history later.
+      if (!list) return state;
+      if (list.some((e) => e.seq === msg.event.seq)) return state;
+      const clearsLive = msg.event.event.kind !== "user";
+      return {
+        ...state,
+        events: { ...state.events, [msg.threadId]: [...list, msg.event] },
+        live: clearsLive ? { ...state.live, [msg.threadId]: "" } : state.live,
+      };
+    }
+    case "delta":
+      return {
+        ...state,
+        live: { ...state.live, [msg.threadId]: (state.live[msg.threadId] ?? "") + msg.text },
+      };
+    case "providers":
+      return { ...state, providers: msg.providers };
+    case "notice":
+      return { ...state, notice: msg.message };
+    case "error":
+      return { ...state, error: msg.message };
+  }
+  return state;
+}
+
+export function useMugen() {
+  const [state, dispatch] = useReducer(reducer, initial);
+  const socket = useRef<WebSocket | null>(null);
+  const opened = useRef(new Set<string>());
+
+  useEffect(() => {
+    let stopped = false;
+    let retry = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const connect = () => {
+      const scheme = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${scheme}://${location.host}/ws`);
+      socket.current = ws;
+      ws.onopen = () => {
+        retry = 0;
+        dispatch({ type: "connected", value: true });
+        ws.send(JSON.stringify({ t: "threads.list" } satisfies ClientMessage));
+        ws.send(JSON.stringify({ t: "providers.list" } satisfies ClientMessage));
+        for (const id of opened.current) {
+          ws.send(JSON.stringify({ t: "thread.open", threadId: id } satisfies ClientMessage));
+        }
+      };
+      ws.onmessage = (e) => dispatch({ type: "server", msg: JSON.parse(e.data) });
+      ws.onclose = () => {
+        dispatch({ type: "connected", value: false });
+        if (!stopped) timer = setTimeout(connect, Math.min(5000, 500 * 2 ** retry++));
+      };
+    };
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      socket.current?.close();
+    };
+  }, []);
+
+  const send = useCallback((msg: ClientMessage) => {
+    const ws = socket.current;
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+  }, []);
+
+  const openThread = useCallback(
+    (threadId: string) => {
+      opened.current.add(threadId);
+      send({ t: "thread.open", threadId });
+    },
+    [send],
+  );
+
+  return {
+    state,
+    send,
+    openThread,
+    clearError: () => dispatch({ type: "clearError" }),
+    clearNotice: () => dispatch({ type: "clearNotice" }),
+    clearCreated: () => dispatch({ type: "clearCreated" }),
+  };
+}

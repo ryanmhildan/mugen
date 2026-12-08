@@ -1,0 +1,178 @@
+// The wire boundary between the Mugen server and its clients.
+// Clients only ever see these shapes, never a provider's native messages.
+
+export type ProviderId = "claude" | "antigravity";
+
+export const PROVIDERS: { id: ProviderId; label: string }[] = [
+  { id: "claude", label: "Claude" },
+  { id: "antigravity", label: "Antigravity" },
+];
+
+/** How hard the model thinks before answering. */
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
+export const EFFORTS: { id: Effort; label: string }[] = [
+  { id: "low", label: "Low" },
+  { id: "medium", label: "Medium" },
+  { id: "high", label: "High" },
+  { id: "xhigh", label: "Extra High" },
+  { id: "max", label: "Max" },
+];
+
+export const DEFAULT_EFFORT: Effort = "medium";
+
+export interface ModelOption {
+  id: string;
+  label: string;
+  provider: ProviderId;
+  /** Effort levels the model accepts, lowest first. */
+  efforts: Effort[];
+}
+
+const ALL_EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
+
+export const MODELS: ModelOption[] = [
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", provider: "claude", efforts: ALL_EFFORTS },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", provider: "claude", efforts: ALL_EFFORTS },
+  { id: "claude-fable-5-2", label: "Claude Fable 5.2", provider: "claude", efforts: ALL_EFFORTS },
+  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", provider: "claude", efforts: ALL_EFFORTS },
+  { id: "gemini-4-neon", label: "Gemini 4 Neon", provider: "antigravity", efforts: ["low", "medium", "high", "xhigh"] },
+  { id: "gemini-4-carbon", label: "Gemini 4 Carbon", provider: "antigravity", efforts: ["low", "medium", "high"] },
+  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", provider: "antigravity", efforts: ["low", "medium", "high", "xhigh"] },
+];
+
+export const DEFAULT_MODEL = "claude-opus-5-5";
+
+export function findModel(id: string): ModelOption | undefined {
+  return MODELS.find((m) => m.id === id);
+}
+
+/** The closest effort the model accepts, never above the one asked for if a lower one exists. */
+export function effortFor(modelId: string, effort: Effort): Effort {
+  const efforts = findModel(modelId)?.efforts ?? ALL_EFFORTS;
+  if (efforts.includes(effort)) return effort;
+  const wanted = ALL_EFFORTS.indexOf(effort);
+  const lower = efforts.filter((e) => ALL_EFFORTS.indexOf(e) < wanted);
+  return lower.at(-1) ?? efforts[0];
+}
+
+// "ask" (approve each tool in the UI) arrives in a later stage.
+export type PermissionMode = "plan" | "acceptEdits" | "bypassPermissions";
+
+export const PERMISSION_MODES: { id: PermissionMode; label: string }[] = [
+  { id: "plan", label: "Plan only" },
+  { id: "acceptEdits", label: "Accept edits" },
+  { id: "bypassPermissions", label: "Full access" },
+];
+
+/** What the user sets per provider in Settings → Providers. */
+export interface ProviderSettings {
+  enabled: boolean;
+  /** Shown instead of the provider's name. Empty means the default name. */
+  displayName: string;
+  /** Path to the provider's CLI. Empty means find it automatically. */
+  binaryPath: string;
+}
+
+/** What Mugen last found out about a provider's CLI and sign-in. */
+export interface ProviderStatus {
+  installed: boolean;
+  version: string | null;
+  /** The executable that was checked. */
+  binary: string | null;
+  /** False when the CLI is too old for Mugen. */
+  compatible: boolean;
+  /** Null when it could not be checked, for example because the CLI is missing. */
+  signedIn: boolean | null;
+  account: string | null;
+  plan: string | null;
+  /** A problem to show the user, with what to do about it. */
+  message: string | null;
+  checkedAt: string;
+}
+
+export type ProviderAction = "signIn" | "signOut" | "update";
+
+export interface ProviderInfo {
+  id: ProviderId;
+  label: string;
+  settings: ProviderSettings;
+  status: ProviderStatus | null;
+  /** What Mugen is doing with this provider right now. */
+  busy: "checking" | ProviderAction | null;
+}
+
+export interface Thread {
+  id: string;
+  title: string;
+  provider: ProviderId;
+  model: string;
+  effort: Effort;
+  cwd: string;
+  permissionMode: PermissionMode;
+  /** The provider's own session id, used to resume the conversation. */
+  providerSessionId: string | null;
+  running: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ThreadEvent =
+  | { kind: "user"; text: string }
+  | { kind: "assistant"; text: string; model?: string }
+  | { kind: "tool_call"; toolId: string; name: string; input: unknown; title?: string }
+  | { kind: "tool_result"; toolId: string; output: string; isError: boolean }
+  | {
+      kind: "turn_end";
+      ok: boolean;
+      error?: string;
+      durationMs?: number;
+      costUsd?: number;
+    };
+
+export interface StoredEvent {
+  seq: number;
+  at: string;
+  event: ThreadEvent;
+}
+
+export type ClientMessage =
+  | { t: "threads.list" }
+  | {
+      t: "thread.create";
+      cwd: string;
+      model: string;
+      effort: Effort;
+      permissionMode: PermissionMode;
+    }
+  | { t: "thread.open"; threadId: string }
+  | {
+      t: "thread.update";
+      threadId: string;
+      model?: string;
+      effort?: Effort;
+      permissionMode?: PermissionMode;
+      title?: string;
+    }
+  | { t: "thread.delete"; threadId: string }
+  | { t: "turn.send"; threadId: string; text: string }
+  | { t: "turn.interrupt"; threadId: string }
+  | { t: "providers.list" }
+  | { t: "providers.refresh"; id?: ProviderId }
+  | { t: "provider.settings"; id: ProviderId; patch: Partial<ProviderSettings> }
+  | { t: "provider.action"; id: ProviderId; action: ProviderAction };
+
+export type ServerMessage =
+  | { t: "threads"; threads: Thread[] }
+  | { t: "thread"; thread: Thread }
+  /** Sent only to the client that asked, so it can open the new thread. */
+  | { t: "thread.created"; thread: Thread }
+  | { t: "thread.deleted"; threadId: string }
+  | { t: "history"; threadId: string; events: StoredEvent[] }
+  | { t: "event"; threadId: string; event: StoredEvent }
+  /** Streaming text of the assistant message in progress. Not persisted. */
+  | { t: "delta"; threadId: string; text: string }
+  | { t: "providers"; providers: ProviderInfo[] }
+  /** Something finished that the user should hear about. */
+  | { t: "notice"; message: string }
+  | { t: "error"; message: string };

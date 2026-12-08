@@ -1,0 +1,123 @@
+import { query, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { childEnv } from "./cli.ts";
+import { getProviderSettings } from "./settings.ts";
+import type { AdapterEvent, ProviderAdapter, TurnInput } from "./types.ts";
+
+// Mugen never reads or stores Claude credentials. The SDK runs the official
+// Claude Code binary, which uses the login the user made with `claude auth login`
+// (or ANTHROPIC_API_KEY if they set one).
+
+function toolResultText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) =>
+        part && typeof part === "object" && "text" in part ? String(part.text) : "",
+      )
+      .filter(Boolean)
+      .join("\n");
+  }
+  return content == null ? "" : JSON.stringify(content);
+}
+
+function* mapMessage(m: SDKMessage): Generator<AdapterEvent> {
+  switch (m.type) {
+    case "system":
+      if (m.subtype === "init") yield { type: "session", sessionId: m.session_id };
+      return;
+
+    case "stream_event": {
+      const ev = m.event;
+      if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
+        yield { type: "delta", text: ev.delta.text };
+      }
+      return;
+    }
+
+    case "assistant":
+      for (const block of m.message.content) {
+        if (block.type === "text" && block.text.trim()) {
+          yield {
+            type: "event",
+            event: { kind: "assistant", text: block.text, model: m.message.model },
+          };
+        } else if (block.type === "tool_use") {
+          yield {
+            type: "event",
+            event: { kind: "tool_call", toolId: block.id, name: block.name, input: block.input },
+          };
+        }
+      }
+      return;
+
+    case "user": {
+      const content = m.message.content;
+      if (!Array.isArray(content)) return;
+      for (const block of content) {
+        if (block.type === "tool_result") {
+          yield {
+            type: "event",
+            event: {
+              kind: "tool_result",
+              toolId: block.tool_use_id,
+              output: toolResultText(block.content),
+              isError: block.is_error === true,
+            },
+          };
+        }
+      }
+      return;
+    }
+
+    case "result": {
+      const ok = m.subtype === "success" && !m.is_error;
+      yield { type: "session", sessionId: m.session_id };
+      yield {
+        type: "event",
+        event: {
+          kind: "turn_end",
+          ok,
+          ...(ok ? {} : { error: m.subtype === "success" ? "Turn failed" : m.subtype }),
+          durationMs: m.duration_ms,
+          costUsd: m.total_cost_usd,
+        },
+      };
+      return;
+    }
+  }
+}
+
+export const claudeAdapter: ProviderAdapter = {
+  id: "claude",
+
+  async *runTurn(input: TurnInput): AsyncIterable<AdapterEvent> {
+    const abortController = new AbortController();
+    input.signal.addEventListener("abort", () => abortController.abort(), { once: true });
+
+    const stream = query({
+      prompt: input.text,
+      options: {
+        cwd: input.cwd,
+        model: input.model,
+        effort: input.effort,
+        permissionMode: input.permissionMode,
+        ...(input.permissionMode === "bypassPermissions"
+          ? { allowDangerouslySkipPermissions: true }
+          : {}),
+        ...(input.resumeSessionId ? { resume: input.resumeSessionId } : {}),
+        includePartialMessages: true,
+        systemPrompt: { type: "preset", preset: "claude_code" },
+        settingSources: ["user", "project", "local"],
+        abortController,
+        env: childEnv(),
+        ...(getProviderSettings("claude").binaryPath
+          ? { pathToClaudeCodeExecutable: getProviderSettings("claude").binaryPath }
+          : {}),
+      },
+    });
+
+    for await (const message of stream) {
+      yield* mapMessage(message);
+    }
+  },
+};

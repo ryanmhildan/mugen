@@ -1,0 +1,91 @@
+# Mugen
+
+One desktop for coding agents (Claude Code, Antigravity, ...) on the user's own
+subscriptions. A portfolio project inspired by T3 Code, built from scratch, with
+its own name and logo. It is not a fork: do not copy T3 Code's code or branding.
+
+## Run
+
+```powershell
+npm install
+npm run dev        # server on 127.0.0.1:4870, web on http://localhost:5180
+npm run typecheck
+```
+
+Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
+
+## Layout
+
+- `packages/contracts`: the wire types between server and clients
+  (`ClientMessage`, `ServerMessage`, `ThreadEvent`). Clients never see a
+  provider's native messages.
+- `apps/server`: Node + `ws` + `node:sqlite`.
+  - `orchestrator.ts` runs turns, persists `ThreadEvent`s, broadcasts them.
+  - `providers/*.ts`: one adapter per provider, each turns its own protocol
+    into `AdapterEvent`s (`providers/types.ts`). The orchestrator must not
+    branch on provider names.
+    - `claude.ts`: Claude Agent SDK `query()`.
+    - `antigravity.ts` + `acp.ts`: spawns `agy acp` per turn and speaks ACP
+      (JSON-RPC lines on stdio): initialize → authenticate (`oauth-personal`)
+      → `session/new` or `session/resume` → `session/set_mode` →
+      `session/set_model` → `session/prompt`. Effort is part of the model id
+      (`gemini-4-neon-high`). Access maps to agy modes: plan → `plan`,
+      acceptEdits → `auto` + refuse permission requests, full access → `auto`
+      + allow them.
+    - `agy` must be 1.5.1 or newer (`agy update`). Lookup order: binary path
+      from Settings, `MUGEN_AGY_PATH`, `%LOCALAPPDATA%\agy\bin`,
+      `~/.local/bin`, PATH.
+    - `registry.ts`: Settings → Providers. Checks each CLI (`claude --version`,
+      `claude auth status`; `agy --version`, ACP `authenticate`, plan from
+      `_meta.antigravity.tier.name`) and runs actions. Sign in opens the CLI's
+      own login in a terminal window (`claude auth login`; `agy`, where the
+      user types `/logout` to switch account). Sign out runs
+      `claude auth logout`; update runs `<cli> update`. Settings (enabled,
+      display name, binary path) live in the `settings` table; a provider
+      that is turned off can't start turns.
+- A thread stays on one provider: its native session can't move. Changing to a
+  model of another provider is refused until stage 4.
+- `apps/web`: React + Vite. `useMugen.ts` holds the WebSocket and state.
+  - `src/design/`: the design system. `tokens.css` (colors, type, space,
+    radius, motion), `base.css`, `components.css` + `components.tsx`
+    (Button, IconButton, Input, Field, Switch, Segmented, Badge, Kbd, Spinner,
+    Popover, MenuItem, ProviderMark). Catalog page at `#/design`.
+  - `src/app/`: workspace screens (Sidebar, Composer, Pickers, Transcript,
+    Settings at `#/settings`; `providers.ts` gives provider names and on/off) and
+    `app.css` for their layout.
+
+## Design rules
+
+- Style only through tokens: no raw colors, sizes or radii outside `tokens.css`
+  (provider brand colors are tokens too).
+- Reuse a primitive from `design/components.tsx` before writing a new one; add
+  new primitives there and show them on the `#/design` page.
+- The current look is a temporary near-black style close to T3 Code, written
+  from scratch. Before Mugen is published, give it its own identity by changing
+  the tokens, and keep the T3 name, logo and assets out of it.
+- Provider marks are neutral icons, not the vendors' logos.
+- Don't show controls that do nothing yet (attachments, voice): add them with
+  their feature.
+
+## Rules
+
+- **Never touch credentials.** Mugen must not read, store or forward Claude or
+  Google tokens, and must not offer its own Claude.ai login. Claude runs through
+  `@anthropic-ai/claude-agent-sdk`, which uses the user's own `claude auth login`
+  (or their `ANTHROPIC_API_KEY`). Antigravity runs through the official
+  `agy acp`. Anthropic does not allow third-party apps to offer Claude.ai login.
+- The server binds to 127.0.0.1 and checks the WebSocket Origin. Remote access
+  needs authentication before it is opened up.
+- Dev server uses `node --watch --import tsx`; `tsx watch` hung at startup when
+  launched from the Claude preview pane.
+
+## Stages
+
+1. ✅ Server, threads in SQLite, Claude adapter, streaming web UI, resume.
+2. ✅ Antigravity adapter: ACP client over `agy acp`, Gemini 4 Neon/Carbon/Hydrogen.
+3. Shared event model for tool calls, permission requests and diffs.
+4. Switch provider mid-thread (hand the transcript over as context), plus a
+   Research → Review → Execute mode.
+5. Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.
+6. Approval UI ("ask" mode via `canUseTool`), file diffs, git.
+7. Electron shell, installer, Mugen branding.
