@@ -357,6 +357,10 @@ a.ui-icon-btn {
   place-items: center;
   flex: none;
 }
+/* One-color marks are drawn white; turn them dark on the light theme. */
+:root[data-theme="light"] .ui-provider img[data-mono] {
+  filter: invert(1);
+}
 
 .ui-input--mono {
   font-family: var(--font-mono);
@@ -406,6 +410,10 @@ a.ui-icon-btn {
 .ui-diff__line {
   padding: 0 var(--space-3) 0 var(--space-2);
   white-space: pre;
+}
+:root[data-diff-wrap="on"] .ui-diff__line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .ui-diff__line--add {
   background: var(--diff-add-bg);

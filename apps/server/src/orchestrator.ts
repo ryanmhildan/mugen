@@ -90,6 +90,7 @@ export class Orchestrator {
     const record: db.ThreadRecord = {
       id: randomUUID(),
       title: "New thread",
+      archivedAt: null,
       provider: model.provider,
       model: modelId,
       effort: flow ? flow.research.effort : input.effort,
@@ -175,6 +176,7 @@ export class Orchestrator {
       permissionMode: "acceptEdits",
       providerSessionId: sessionId,
       importedFrom: sessionId,
+      archivedAt: null,
       flow: null,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -190,6 +192,13 @@ export class Orchestrator {
     const thread = this.getThread(id);
     if (thread.running) throw new Error("Wait for this turn to finish first.");
     db.updateThread(id, { flow: null });
+    this.broadcast({ t: "thread", thread: this.getThread(id) });
+  }
+
+  archiveThread(id: string, archived: boolean): void {
+    const thread = this.getThread(id);
+    if (archived && thread.running) throw new Error("Stop the thread before archiving it.");
+    db.setArchived(id, archived ? new Date().toISOString() : null);
     this.broadcast({ t: "thread", thread: this.getThread(id) });
   }
 

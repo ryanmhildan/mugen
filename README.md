@@ -8,6 +8,9 @@ interface, so you can research with one model and build with another.
 >
 > - Claude, Antigravity and Codex threads with streaming and resume
 > - Settings → Providers: sign-in status, updates and CLI paths
+> - Settings: dark/light/system theme, accent colors, text size, chat width,
+>   send key, defaults for new threads, desktop notifications, diff style,
+>   archived threads and an About page
 > - One event model for tool calls, file diffs and permissions
 > - Switch provider mid-thread: the new agent gets the conversation so far
 > - Research → Review → Execute: research with one model, approve the plan,

@@ -1,6 +1,9 @@
 // The wire boundary between the Mugen server and its clients.
 // Clients only ever see these shapes, never a provider's native messages.
 
+/** Shown in Settings → About. Keep in step with package.json. */
+export const MUGEN_VERSION = "0.1.0";
+
 export type ProviderId = "claude" | "antigravity" | "codex";
 
 export const PROVIDERS: { id: ProviderId; label: string }[] = [
@@ -158,6 +161,8 @@ export interface Thread {
   /** Requests waiting for the user's answer. Empty unless access is "Ask first". */
   waiting: PermissionRequest[];
   running: boolean;
+  /** Set when the thread is archived: hidden from the sidebar, listed in Settings → Archive. */
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -277,6 +282,8 @@ export type ClientMessage =
       title?: string;
     }
   | { t: "thread.delete"; threadId: string }
+  | { t: "thread.archive"; threadId: string; archived: boolean }
+  | { t: "server.info" }
   | { t: "turn.send"; threadId: string; text: string }
   | { t: "turn.interrupt"; threadId: string }
   /** Approve the plan: switch to the execute model and build it, with an optional note. */
@@ -297,6 +304,15 @@ export type ClientMessage =
   | { t: "provider.settings"; id: ProviderId; patch: Partial<ProviderSettings> }
   | { t: "provider.action"; id: ProviderId; action: ProviderAction };
 
+/** About this Mugen server, for Settings → About. */
+export interface ServerInfo {
+  version: string;
+  dataDir: string;
+  address: string;
+  platform: string;
+  node: string;
+}
+
 export type ServerMessage =
   | { t: "threads"; threads: Thread[] }
   | { t: "thread"; thread: Thread }
@@ -311,6 +327,7 @@ export type ServerMessage =
   | { t: "import.sessions"; sessions: ClaudeSessionInfo[] }
   | { t: "git.status"; status: GitStatus }
   | { t: "git.file"; threadId: string; path: string; diff: FileDiff | null; note?: string }
+  | { t: "server.info"; info: ServerInfo }
   /** Something finished that the user should hear about. */
   | { t: "notice"; message: string }
   | { t: "error"; message: string };

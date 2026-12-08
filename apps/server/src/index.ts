@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
-import type { ClientMessage, ServerMessage } from "@mugen/contracts";
+import { MUGEN_VERSION, type ClientMessage, type ServerMessage } from "@mugen/contracts";
 import { DATA_DIR } from "./db.ts";
 import { Orchestrator } from "./orchestrator.ts";
 import { ProviderRegistry } from "./providers/registry.ts";
@@ -52,6 +52,19 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
       return orchestrator.updateThread(msg.threadId, msg);
     case "thread.delete":
       return orchestrator.deleteThread(msg.threadId);
+    case "thread.archive":
+      return orchestrator.archiveThread(msg.threadId, msg.archived);
+    case "server.info":
+      return send(ws, {
+        t: "server.info",
+        info: {
+          version: MUGEN_VERSION,
+          dataDir: DATA_DIR,
+          address: `http://${HOST}:${PORT}`,
+          platform: `${process.platform} ${process.arch}`,
+          node: process.versions.node,
+        },
+      });
     case "turn.send":
       return orchestrator.sendTurn(msg.threadId, msg.text);
     case "turn.interrupt":

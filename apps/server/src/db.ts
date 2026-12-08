@@ -52,6 +52,9 @@ if (!threadColumns.has("flow")) {
 if (!threadColumns.has("imported_from")) {
   db.exec("ALTER TABLE threads ADD COLUMN imported_from TEXT");
 }
+if (!threadColumns.has("archived_at")) {
+  db.exec("ALTER TABLE threads ADD COLUMN archived_at TEXT");
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
@@ -85,6 +88,7 @@ type ThreadRow = {
   provider_session_id: string | null;
   flow: string | null;
   imported_from: string | null;
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -102,6 +106,7 @@ const toThread = (r: ThreadRow): ThreadRecord => ({
   providerSessionId: r.provider_session_id,
   flow: r.flow ? (JSON.parse(r.flow) as Flow) : null,
   importedFrom: r.imported_from,
+  archivedAt: r.archived_at,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -150,6 +155,11 @@ const COLUMNS = {
   permissionMode: "permission_mode",
   providerSessionId: "provider_session_id",
 } as const;
+
+/** Archives or restores a thread without moving it in the recent list. */
+export function setArchived(id: string, archivedAt: string | null): void {
+  db.prepare("UPDATE threads SET archived_at = ? WHERE id = ?").run(archivedAt, id);
+}
 
 export function updateThread(
   id: string,

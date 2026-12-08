@@ -21,6 +21,16 @@ export function relativeTime(iso: string, now = Date.now()): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** A thread's time in the sidebar: "5m" or, as a clock, "14:32" today and "8 Dec" before. */
+export function threadTime(iso: string, format: "relative" | "clock", now = Date.now()): string {
+  if (format === "relative") return relativeTime(iso, now);
+  const date = new Date(iso);
+  const today = new Date(now).toDateString() === date.toDateString();
+  return today
+    ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 export function toolSummary(input: unknown): string {
   if (!input || typeof input !== "object") return "";
   const o = input as Record<string, unknown>;

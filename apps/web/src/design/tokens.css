@@ -103,9 +103,113 @@
   --sidebar-width: 256px;
   --topbar-height: 40px;
   --content-width: 736px;
+  --settings-width: 736px;
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --duration-fast: 100ms;
   --duration: 160ms;
+}
+
+/*
+ * Preferences (Settings → Appearance and Diffs) set data attributes on <html>.
+ */
+
+/* Accent choices, also shown as swatches. Each is light enough to carry dark text. */
+:root {
+  --accent-wisteria: #a593ff;
+  --accent-ocean: #6cb6ff;
+  --accent-jade: #4fd1a5;
+  --accent-amber: #f2b45a;
+  --accent-rose: #f38ba8;
+}
+:root[data-accent="ocean"] {
+  --accent: var(--accent-ocean);
+}
+:root[data-accent="jade"] {
+  --accent: var(--accent-jade);
+}
+:root[data-accent="amber"] {
+  --accent: var(--accent-amber);
+}
+:root[data-accent="rose"] {
+  --accent: var(--accent-rose);
+}
+:root[data-accent] {
+  --accent-hover: color-mix(in oklab, var(--accent) 85%, white);
+  --accent-text: #15121c;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-strong: color-mix(in oklab, var(--accent) 70%, white);
+}
+
+/* Light theme: warm paper instead of ink. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --gray-0: #f7f5f1;
+  --gray-50: #f1eee8;
+  --gray-100: #ffffff;
+  --gray-150: #ffffff;
+  --gray-200: #ebe7e0;
+  --gray-300: #e0dbd2;
+  --gray-400: #cdc6bb;
+  --gray-500: #a39b8f;
+  --gray-600: #7a7268;
+  --gray-700: #5b544c;
+  --gray-800: #3a3530;
+  --gray-900: #1c1916;
+
+  --accent-strong: color-mix(in oklab, var(--accent) 50%, black);
+
+  --success: #2f8f5b;
+  --success-soft: rgb(47 143 91 / 0.12);
+  --warning: #b7791f;
+  --danger: #d14b40;
+  --danger-soft: rgb(209 75 64 / 0.1);
+  --danger-border: rgb(209 75 64 / 0.35);
+  --danger-surface: #fdecea;
+  --danger-text: #8a2219;
+
+  --diff-add-bg: rgb(47 143 91 / 0.12);
+  --diff-add-text: #1f6b42;
+  --diff-del-bg: rgb(209 75 64 / 0.1);
+  --diff-del-text: #a1322a;
+
+  --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.12), 0 0 0 1px var(--border);
+  --shadow-composer: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+/* Text size */
+:root[data-size="small"] {
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --text-xl: 18px;
+  --text-display: 26px;
+}
+:root[data-size="large"] {
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-md: 15px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --text-display: 34px;
+}
+
+/* Chat width */
+:root[data-width="wide"] {
+  --content-width: 1040px;
+}
+
+/* Diff colors: blue and orange read apart for red-green color blindness. */
+:root[data-diff-colors="blue-orange"] {
+  --diff-add-bg: rgb(76 141 246 / 0.14);
+  --diff-add-text: #9cc1fb;
+  --diff-del-bg: rgb(230 140 50 / 0.14);
+  --diff-del-text: #f3b77a;
+}
+:root[data-theme="light"][data-diff-colors="blue-orange"] {
+  --diff-add-text: #1f5bbf;
+  --diff-del-text: #a3560f;
 }

@@ -1,15 +1,66 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, RefreshCw, TriangleAlert } from "lucide-react";
-import type { ClientMessage, ProviderInfo } from "@mugen/contracts";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import {
+  Archive,
+  ArrowLeft,
+  Bot,
+  ChevronDown,
+  FileDiff,
+  Info,
+  MessageSquareText,
+  Palette,
+  RefreshCw,
+  Settings2,
+  TriangleAlert,
+} from "lucide-react";
+import type { ClientMessage, ProviderId, ProviderInfo, ServerInfo, Thread } from "@mugen/contracts";
 import { Badge, Button, IconButton, Input, ProviderMark, Spinner, Switch } from "../design/components.tsx";
 import { relativeTime } from "./format.ts";
+import { AboutPage, AppearancePage, ArchivePage, ChatPage, DiffsPage, GeneralPage } from "./SettingsPages.tsx";
 
 type Send = (msg: ClientMessage) => void;
 
-const SECTIONS = [{ id: "providers", label: "Providers" }] as const;
+export type SettingsSection = "general" | "appearance" | "chat" | "diffs" | "providers" | "archive" | "about";
 
-/** Settings, opened at #/settings. Only sections that do something are listed. */
-export function SettingsScreen(props: { providers: ProviderInfo[]; send: Send; onBack: () => void }) {
+/** Sidebar order. A group without a heading is set apart by space alone. */
+const NAV: { heading: string | null; items: { id: SettingsSection; label: string; icon: ComponentType<{ size?: number }> }[] }[] = [
+  {
+    heading: null,
+    items: [
+      { id: "general", label: "General", icon: Settings2 },
+      { id: "appearance", label: "Appearance", icon: Palette },
+      { id: "chat", label: "Chat", icon: MessageSquareText },
+      { id: "diffs", label: "Diffs", icon: FileDiff },
+    ],
+  },
+  { heading: "Agents", items: [{ id: "providers", label: "Providers", icon: Bot }] },
+  {
+    heading: null,
+    items: [
+      { id: "archive", label: "Archive", icon: Archive },
+      { id: "about", label: "About", icon: Info },
+    ],
+  },
+];
+
+const SECTIONS = new Set<string>(NAV.flatMap((g) => g.items.map((i) => i.id)));
+
+/** The section in a #/settings/<section> link; #/settings alone opens General. */
+export function sectionFromHash(hash: string): SettingsSection {
+  const id = hash.split("/")[2] ?? "general";
+  return (SECTIONS.has(id) ? id : "general") as SettingsSection;
+}
+
+/** Settings, opened at #/settings/<section>. Only settings that take effect are listed. */
+export function SettingsScreen(props: {
+  section: SettingsSection;
+  providers: ProviderInfo[];
+  threads: Thread[];
+  serverInfo: ServerInfo | null;
+  send: Send;
+  onBack: () => void;
+  onOpenThread: (id: string) => void;
+}) {
+  const archived = props.threads.filter((t) => t.archivedAt).length;
   return (
     <div className="settings">
       <aside className="settings-nav">
@@ -17,20 +68,40 @@ export function SettingsScreen(props: { providers: ProviderInfo[]; send: Send; o
           <ArrowLeft size={16} />
           Back to app
         </button>
-        <nav aria-label="Settings">
-          {SECTIONS.map((s) => (
-            <a key={s.id} href={`#/settings`} className="settings-nav__item" aria-current="page">
-              {s.label}
-            </a>
+        <nav aria-label="Settings" className="settings-nav__groups">
+          {NAV.map((group, i) => (
+            <div key={i} className="settings-nav__group">
+              {group.heading && <div className="settings-nav__heading">{group.heading}</div>}
+              {group.items.map(({ id, label, icon: Icon }) => (
+                <a
+                  key={id}
+                  href={`#/settings/${id}`}
+                  className="settings-nav__item"
+                  aria-current={props.section === id ? "page" : undefined}
+                >
+                  <Icon size={16} />
+                  {label}
+                  {id === "archive" && archived > 0 && <span className="settings-nav__count">{archived}</span>}
+                </a>
+              ))}
+            </div>
           ))}
         </nav>
       </aside>
       <main className="settings-main">
-        <ProvidersPanel providers={props.providers} send={props.send} />
+        {props.section === "general" && <GeneralPage />}
+        {props.section === "appearance" && <AppearancePage />}
+        {props.section === "chat" && <ChatPage />}
+        {props.section === "diffs" && <DiffsPage />}
+        {props.section === "providers" && <ProvidersPanel providers={props.providers} send={props.send} />}
+        {props.section === "archive" && <ArchivePage threads={props.threads} send={props.send} onOpen={props.onOpenThread} />}
+        {props.section === "about" && <AboutPage info={props.serverInfo} send={props.send} />}
       </main>
     </div>
   );
 }
+
+const CLI_NAMES: Record<ProviderId, string> = { claude: "claude", antigravity: "agy", codex: "codex" };
 
 function useNow(ms = 30_000) {
   const [now, setNow] = useState(Date.now());
@@ -234,7 +305,7 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
           <Row label="Binary path" hint="Leave empty to find it automatically.">
             <SavedInput
               value={info.settings.binaryPath}
-              placeholder={s?.binary ?? (info.id === "claude" ? "claude" : "agy")}
+              placeholder={s?.binary ?? CLI_NAMES[info.id]}
               ariaLabel="Binary path"
               mono
               onSave={(binaryPath) => patch({ binaryPath })}

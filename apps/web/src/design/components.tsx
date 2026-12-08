@@ -236,11 +236,20 @@ export function Logo({ size = 20, label }: { size?: number; label?: string }) {
 
 /** Each provider's own logo, to show which agent a model or thread uses. */
 const PROVIDER_LOGOS: Record<ProviderId, string> = { claude: claudeLogo, antigravity: antigravityLogo, codex: codexLogo };
+/** Logos drawn in one color (white), which the light theme inverts. */
+const MONO_LOGOS = new Set<ProviderId>(["codex"]);
 
 export function ProviderMark({ provider, size = 14 }: { provider: ProviderId; size?: number }) {
   return (
     <span className="ui-provider" aria-hidden>
-      <img src={PROVIDER_LOGOS[provider]} width={size} height={size} alt="" draggable={false} />
+      <img
+        src={PROVIDER_LOGOS[provider]}
+        width={size}
+        height={size}
+        alt=""
+        draggable={false}
+        data-mono={MONO_LOGOS.has(provider) ? "" : undefined}
+      />
     </span>
   );
 }

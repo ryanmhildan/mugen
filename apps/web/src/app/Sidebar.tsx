@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Import, PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
 import type { Thread } from "@mugen/contracts";
 import { IconButton, Logo, Spinner } from "../design/components.tsx";
-import { folderName, initials, relativeTime } from "./format.ts";
+import { folderName, initials, threadTime } from "./format.ts";
+import { usePrefs } from "./prefs.ts";
 
 export function Sidebar(props: {
   threads: Thread[];
@@ -14,6 +15,7 @@ export function Sidebar(props: {
   onCollapse: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const { timeFormat } = usePrefs();
   const threads = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return props.threads;
@@ -66,7 +68,7 @@ export function Sidebar(props: {
               <span className="thread-row__tag" aria-hidden>{initials(project)}</span>
               <span className="thread-row__title">{t.title}</span>
               <span className="thread-row__time">
-                {t.running ? <Spinner size={10} /> : relativeTime(t.updatedAt)}
+                {t.running ? <Spinner size={10} /> : threadTime(t.updatedAt, timeFormat)}
               </span>
             </button>
           );

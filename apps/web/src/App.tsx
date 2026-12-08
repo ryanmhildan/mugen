@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ClipboardCheck, Folder, GitCompare, Info, PanelLeft, Route, Trash2, X } from "lucide-react";
+import { Archive, ClipboardCheck, Folder, GitCompare, Info, PanelLeft, Route, Trash2, X } from "lucide-react";
 import {
-  DEFAULT_EFFORT,
   DEFAULT_FLOW,
   PERMISSION_MODES,
-  DEFAULT_MODEL,
   MODELS,
   findModel,
   type Effort,
@@ -23,7 +21,9 @@ import { folderName, initials, relativePaths } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
 import { ChangesPanel } from "./app/ChangesPanel.tsx";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
-import { SettingsScreen } from "./app/Settings.tsx";
+import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Settings.tsx";
+import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
+import { useNotifications } from "./app/notify.ts";
 import { ImportScreen } from "./app/ImportScreen.tsx";
 import { Badge, Button, IconButton, Input, Logo, Popover } from "./design/components.tsx";
 import { FlowPicker } from "./app/Pickers.tsx";
@@ -56,13 +56,14 @@ function useHash() {
 
 export function App() {
   const hash = useHash();
+  useApplyPrefs();
   if (hash === "#/design") return <DesignPage />;
-  return <Workspace settings={hash === "#/settings"} />;
+  return <Workspace settings={hash.startsWith("#/settings") ? sectionFromHash(hash) : null} />;
 }
 
 type Send = ReturnType<typeof useMugen>["send"];
 
-function Workspace({ settings }: { settings: boolean }) {
+function Workspace({ settings }: { settings: SettingsSection | null }) {
   const { state, send, openThread, clearError, clearNotice, clearCreated } = useMugen();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR) !== "closed");
@@ -71,6 +72,12 @@ function Workspace({ settings }: { settings: boolean }) {
   const [importing, setImporting] = useState(false);
 
   const active = state.threads.find((t) => t.id === activeId) ?? null;
+  const visible = state.threads.filter((t) => !t.archivedAt);
+
+  useNotifications(state.threads, (id) => {
+    location.hash = "";
+    select(id);
+  });
 
   const select = (id: string) => {
     setImporting(false);
@@ -139,9 +146,16 @@ function Workspace({ settings }: { settings: boolean }) {
         <div className="settings-wrap">
           {toasts}
           <SettingsScreen
+            section={settings}
             providers={state.providers}
+            threads={state.threads}
+            serverInfo={state.serverInfo}
             send={send}
             onBack={() => (location.hash = "")}
+            onOpenThread={(id) => {
+              location.hash = "";
+              select(id);
+            }}
           />
         </div>
       </ProvidersContext.Provider>
@@ -159,7 +173,7 @@ function Workspace({ settings }: { settings: boolean }) {
     <div className={`shell ${sidebarOpen ? "" : "shell--collapsed"}`}>
       {sidebarOpen && (
         <Sidebar
-          threads={state.threads}
+          threads={visible}
           activeId={activeId}
           connected={state.connected}
           onSelect={select}
@@ -194,6 +208,10 @@ function Workspace({ settings }: { settings: boolean }) {
             leading={leading}
             git={state.git[active.id]}
             gitFiles={state.gitFiles}
+            onArchive={() => {
+              send({ t: "thread.archive", threadId: active.id, archived: true });
+              setActiveId(null);
+            }}
           />
         ) : (
           <NewThreadScreen
@@ -264,9 +282,10 @@ function NewThreadScreen(props: {
     setFlow(next);
   };
   const [folderOpen, setFolderOpen] = useState(false);
-  const [model, setModel] = useState(DEFAULT_MODEL);
-  const [effort, setEffort] = useState<Effort>(DEFAULT_EFFORT);
-  const [mode, setMode] = useState<PermissionMode>("acceptEdits");
+  // New threads start from Settings → Chat; the composer can still change them.
+  const [model, setModel] = useState(() => getPrefs().defaultModel);
+  const [effort, setEffort] = useState<Effort>(() => getPrefs().defaultEffort);
+  const [mode, setMode] = useState<PermissionMode>(() => getPrefs().defaultAccess);
   const [draft, setDraft] = useState("");
   const project = cwd ? folderName(cwd) : null;
   const providers = useProviders();
@@ -411,8 +430,10 @@ function ThreadScreen(props: {
   leading: ReactNode;
   git: GitStatus | undefined;
   gitFiles: Record<string, { diff: FileDiff | null; note?: string }>;
+  onArchive: () => void;
 }) {
   const { thread, send } = props;
+  const prefs = usePrefs();
   const [draft, setDraft] = useState("");
   const [changesOpen, setChangesOpen] = useState(false);
   const changed = props.git?.repo ? props.git.files.length : null;
@@ -449,9 +470,16 @@ function ThreadScreen(props: {
             Changes{changed ? ` · ${changed}` : ""}
           </Button>
           <IconButton
+            label={thread.running ? "Stop the thread to archive it" : "Archive thread"}
+            disabled={thread.running}
+            onClick={props.onArchive}
+          >
+            <Archive size={16} />
+          </IconButton>
+          <IconButton
             label="Delete thread"
             onClick={() => {
-              if (confirm(`Delete "${thread.title}"? Its history in Mugen is removed.`)) {
+              if (!prefs.confirmDelete || confirm(`Delete "${thread.title}"? Its history in Mugen is removed.`)) {
                 send({ t: "thread.delete", threadId: thread.id });
               }
             }}

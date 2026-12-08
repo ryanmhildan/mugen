@@ -3,6 +3,7 @@ import { ArrowUp, Square } from "lucide-react";
 import type { Effort, PermissionMode, ProviderId } from "@mugen/contracts";
 import { IconButton } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
+import { isSendKey, usePrefs } from "./prefs.ts";
 
 export function Composer(props: {
   draft: string;
@@ -28,6 +29,7 @@ export function Composer(props: {
   footerStart?: ReactNode;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
+  const { sendKey } = usePrefs();
   const canSubmit = (props.canSubmit ?? true) && props.draft.trim().length > 0 && !props.running;
 
   // Grow with the text, up to a limit.
@@ -39,7 +41,7 @@ export function Composer(props: {
   }, [props.draft]);
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isSendKey(e, sendKey) && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (canSubmit) props.onSubmit();
     }

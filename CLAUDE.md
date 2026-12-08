@@ -125,9 +125,20 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     (Button, IconButton, Input, Field, Switch, Segmented, Badge, Kbd, Spinner,
     Popover, MenuItem, Logo, ProviderMark, DiffView). `diff.ts` is the line diff. Catalog page at `#/design`.
   - `src/app/`: workspace screens (Sidebar, Composer, Pickers, Transcript,
-    Settings at `#/settings`, PermissionCard, ChangesPanel, ImportScreen;
-    `providers.ts` gives provider names and on/off) and
-    `app.css` for their layout.
+    PermissionCard, ChangesPanel, ImportScreen; `providers.ts` gives provider
+    names and on/off) and `app.css` for their layout.
+  - Settings at `#/settings/<section>` (`Settings.tsx` holds the nav and
+    Providers; `SettingsPages.tsx` the rest): General, Appearance, Chat,
+    Diffs, Providers, Archive, About. Device preferences live in
+    localStorage (`prefs.ts`, key `mugen.prefs`); `useApplyPrefs` puts the
+    appearance ones on `<html>` as `data-theme`, `data-accent`, `data-size`,
+    `data-width`, `data-diff-colors`, `data-diff-wrap`, which `tokens.css`
+    reads (the light theme is a token block too). New threads take their
+    model, effort and access from the prefs. `notify.ts` shows desktop
+    notifications (turn finished, permission asked) only while Mugen is in
+    the background. Archive is `thread.archive` (`archived_at` column; a
+    running thread can't be archived); archived threads leave the sidebar
+    and are restored from Settings → Archive. About asks `server.info`.
 
 ## Design rules
 

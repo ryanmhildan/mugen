@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { ClaudeSessionInfo, ClientMessage, FileDiff, GitStatus, ProviderInfo, ServerMessage, StoredEvent, Thread } from "@mugen/contracts";
+import type {
+  ClaudeSessionInfo,
+  ClientMessage,
+  FileDiff,
+  GitStatus,
+  ProviderInfo,
+  ServerInfo,
+  ServerMessage,
+  StoredEvent,
+  Thread,
+} from "@mugen/contracts";
 
 interface State {
   connected: boolean;
@@ -18,6 +28,8 @@ interface State {
   git: Record<string, GitStatus>;
   /** File diffs by gitKey(threadId, path). */
   gitFiles: Record<string, { diff: FileDiff | null; note?: string }>;
+  /** About the server, for Settings → About; null until asked for. */
+  serverInfo: ServerInfo | null;
 }
 
 type Action =
@@ -39,6 +51,7 @@ const initial: State = {
   importable: null,
   git: {},
   gitFiles: {},
+  serverInfo: null,
 };
 
 export const gitKey = (threadId: string, path: string) => `${threadId}::${path}`;
@@ -100,6 +113,8 @@ function reducer(state: State, action: Action): State {
         ...state,
         gitFiles: { ...state.gitFiles, [gitKey(msg.threadId, msg.path)]: { diff: msg.diff, note: msg.note } },
       };
+    case "server.info":
+      return { ...state, serverInfo: msg.info };
     case "import.sessions":
       return { ...state, importable: msg.sessions };
     case "notice":
