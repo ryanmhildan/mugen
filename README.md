@@ -50,6 +50,9 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   In Ask first, every edit and command waits for your approval.
 - **Git built in.** See changed files and their diffs, then commit with one
   button. Pushing stays with you.
+- **Parallel threads, one repository.** Give a thread its own git worktree and
+  branch, so several agents can change the same project without overwriting
+  each other.
 - **Bring your history.** Import Claude Code sessions and continue them as a
   branch. The original session is never changed.
 - **Made to be used all day.** Dark, light or system theme, accent colors, text
@@ -166,6 +169,7 @@ it).
 - [x] Electron app, Windows installer, settings
 - [x] Tests and CI on Windows and Linux
 - [x] v0.1.0 release with a Windows installer
+- [x] A git worktree and branch per thread
 - [ ] macOS and Linux builds, auto-update
 - [ ] Remote access with authentication
 

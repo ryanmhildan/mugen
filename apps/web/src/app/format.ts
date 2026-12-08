@@ -50,3 +50,8 @@ export function relativePaths(text: string, cwd: string): string {
   const pattern = parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]");
   return text.replace(new RegExp(`/?${pattern}[\\\\/]?`, "gi"), "");
 }
+
+/** The project a thread belongs to: its repository, also when it works in its own worktree. */
+export function threadProject(t: { cwd: string; worktree?: { repo: string } | null }): string {
+  return folderName(t.worktree?.repo ?? t.cwd);
+}

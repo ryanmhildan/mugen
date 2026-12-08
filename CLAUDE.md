@@ -112,6 +112,18 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   (300 KB cap, binary check, path must stay inside the folder); commit is
   `add -A` + `commit`. Mugen never pushes. In a folder without git, the
   Changes panel lists the edits agents made in the thread.
+- Worktrees (`worktree.ts`): `thread.create` with `worktree: true` runs
+  `git worktree add -b mugen/<first 8 of id> <path> HEAD`, with the path in
+  `<MUGEN_HOME>/worktrees/<repo>-<hash>/<short id>`. `thread.worktree` keeps
+  repo, path, branch and base branch; `thread.cwd` is the same subfolder
+  inside the worktree (from `rev-parse --show-prefix`), so git, diffs and the
+  agent all work there. The UI shows the repo's name (`threadProject`), the
+  branch in the composer footer, and offers the chip only when `folder.info`
+  says the folder is in a repo (a repo without a commit gets an error on
+  create). Deleting the thread
+  runs `git worktree remove` without `--force`: a worktree with uncommitted
+  changes is kept and the notice says where. The branch is always kept;
+  merging and pushing stay with the user.
 - `apps/desktop`: Electron shell. `scripts/build.mjs` bundles the server with
   esbuild into `out/server/index.mjs`, builds the web app into `out/web`,
   renders `out/icon.png` from the favicon (`scripts/icon.cjs`) and builds

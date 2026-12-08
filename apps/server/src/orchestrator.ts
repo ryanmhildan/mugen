@@ -19,6 +19,7 @@ import { codexAdapter } from "./providers/codex.ts";
 import { claudeAdapter } from "./providers/claude.ts";
 import { getProviderSettings } from "./providers/settings.ts";
 import type { PermissionAsk, ProviderAdapter } from "./providers/types.ts";
+import { createWorktree, removeWorktree } from "./worktree.ts";
 
 const adapters: Record<ProviderId, ProviderAdapter> = {
   claude: claudeAdapter,
@@ -69,16 +70,17 @@ export class Orchestrator {
     return db.listEvents(id);
   }
 
-  createThread(input: {
+  async createThread(input: {
     cwd: string;
     model: string;
     effort: Effort;
     permissionMode: PermissionMode;
     flow?: FlowSetup;
-  }): Thread {
-    const cwd = input.cwd.trim();
-    if (!cwd || !existsSync(cwd) || !statSync(cwd).isDirectory()) {
-      throw new Error(`Folder not found: ${cwd || "(empty)"}`);
+    worktree?: boolean;
+  }): Promise<Thread> {
+    const folder = input.cwd.trim();
+    if (!folder || !existsSync(folder) || !statSync(folder).isDirectory()) {
+      throw new Error(`Folder not found: ${folder || "(empty)"}`);
     }
     // In a flow the thread starts on the research model, read-only.
     const flow = input.flow;
@@ -86,9 +88,13 @@ export class Orchestrator {
     const modelId = flow ? flow.research.model : input.model;
     const model = requireModel(modelId);
     requireEnabled(model.provider);
+    const id = randomUUID();
+    // Checked last, so a refused thread leaves no worktree behind.
+    const own = input.worktree ? await createWorktree(folder, id) : null;
+    const cwd = own?.cwd ?? folder;
     const now = new Date().toISOString();
     const record: db.ThreadRecord = {
-      id: randomUUID(),
+      id,
       title: "New thread",
       archivedAt: null,
       provider: model.provider,
@@ -98,6 +104,7 @@ export class Orchestrator {
       permissionMode: flow ? "plan" : input.permissionMode,
       providerSessionId: null,
       importedFrom: null,
+      worktree: own?.worktree ?? null,
       flow: flow
         ? {
             research: { model: flow.research.model, effort: flow.research.effort },
@@ -176,6 +183,7 @@ export class Orchestrator {
       permissionMode: "acceptEdits",
       providerSessionId: sessionId,
       importedFrom: sessionId,
+      worktree: null,
       archivedAt: null,
       flow: null,
       createdAt: session.createdAt,
@@ -202,10 +210,16 @@ export class Orchestrator {
     this.broadcast({ t: "thread", thread: this.getThread(id) });
   }
 
-  deleteThread(id: string): void {
+  /** Deletes a thread. Returns a note about its worktree, if it had one. */
+  async deleteThread(id: string): Promise<string | null> {
+    const thread = this.getThread(id);
     this.running.get(id)?.abort();
     db.deleteThread(id);
     this.broadcast({ t: "thread.deleted", threadId: id });
+    if (!thread.worktree) return null;
+    // The agent may still be stopping; give it a moment to let go of files.
+    if (thread.running) await new Promise((r) => setTimeout(r, 1500));
+    return (await removeWorktree(thread.worktree)).message;
   }
 
   interrupt(id: string): void {

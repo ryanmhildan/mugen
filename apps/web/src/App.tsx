@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, ClipboardCheck, Folder, GitCompare, Info, PanelLeft, Route, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Archive, ClipboardCheck, Folder, GitBranch, GitCompare, Info, PanelLeft, Route, Trash2, X } from "lucide-react";
 import {
   DEFAULT_FLOW,
   PERMISSION_MODES,
@@ -17,7 +17,7 @@ import { useMugen } from "./useMugen.ts";
 import { Sidebar } from "./app/Sidebar.tsx";
 import { Composer } from "./app/Composer.tsx";
 import { Transcript } from "./app/Transcript.tsx";
-import { folderName, initials, relativePaths } from "./app/format.ts";
+import { folderName, initials, relativePaths, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
 import { ChangesPanel } from "./app/ChangesPanel.tsx";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
@@ -33,6 +33,7 @@ const LAST_CWD = "mugen.lastCwd";
 const SIDEBAR = "mugen.sidebar";
 const FLOW = "mugen.flow";
 const FLOW_ON = "mugen.flowOn";
+const WORKTREE_ON = "mugen.worktreeOn";
 
 function loadFlow(): FlowSetup {
   try {
@@ -65,6 +66,13 @@ type Send = ReturnType<typeof useMugen>["send"];
 
 function Workspace({ settings }: { settings: SettingsSection | null }) {
   const { state, send, openThread, clearError, clearNotice, clearCreated } = useMugen();
+  // Asked again after a reconnect, since a message sent while offline is dropped.
+  const askFolder = useCallback(
+    (cwd: string) => {
+      if (state.connected) send({ t: "folder.info", cwd });
+    },
+    [send, state.connected],
+  );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR) !== "closed");
   // The first message of a new thread waits here until the server creates it.
@@ -217,6 +225,8 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
           <NewThreadScreen
             busy={pending !== null || !state.connected}
             leading={leading}
+            folders={state.folders}
+            onAskFolder={askFolder}
             onStart={(input) => {
               localStorage.setItem(LAST_CWD, input.cwd);
               setPending(input.text);
@@ -227,6 +237,7 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
                 effort: input.effort,
                 permissionMode: input.mode,
                 ...(input.flow ? { flow: input.flow } : {}),
+                ...(input.worktree ? { worktree: true } : {}),
               });
             }}
           />
@@ -261,6 +272,8 @@ function TopBar(props: { leading?: ReactNode; project?: string; title: string; a
 function NewThreadScreen(props: {
   busy: boolean;
   leading: ReactNode;
+  folders: Record<string, { repo: boolean; branch: string | null }>;
+  onAskFolder: (cwd: string) => void;
   onStart: (input: {
     cwd: string;
     model: string;
@@ -268,6 +281,7 @@ function NewThreadScreen(props: {
     mode: PermissionMode;
     text: string;
     flow?: FlowSetup;
+    worktree?: boolean;
   }) => void;
 }) {
   const [cwd, setCwd] = useState(() => localStorage.getItem(LAST_CWD) ?? "");
@@ -282,6 +296,18 @@ function NewThreadScreen(props: {
     setFlow(next);
   };
   const [folderOpen, setFolderOpen] = useState(false);
+  const [ownTree, setOwnTree] = useState(() => localStorage.getItem(WORKTREE_ON) === "on");
+  const toggleOwnTree = () => {
+    localStorage.setItem(WORKTREE_ON, ownTree ? "off" : "on");
+    setOwnTree(!ownTree);
+  };
+  // Only a folder inside a git repository can have its own worktree.
+  const folder = cwd.trim() ? props.folders[cwd.trim()] : undefined;
+  const { onAskFolder } = props;
+  useEffect(() => {
+    if (cwd.trim()) onAskFolder(cwd.trim());
+  }, [cwd, onAskFolder]);
+  const worktree = ownTree && folder?.repo === true;
   // New threads start from Settings → Chat; the composer can still change them.
   const [model, setModel] = useState(() => getPrefs().defaultModel);
   const [effort, setEffort] = useState<Effort>(() => getPrefs().defaultEffort);
@@ -332,6 +358,7 @@ function NewThreadScreen(props: {
               mode,
               text: draft.trim(),
               ...(flowOn ? { flow: { ...flow, execute: { ...flow.execute, permissionMode: mode } } } : {}),
+              ...(worktree ? { worktree: true } : {}),
             });
             setDraft("");
           }}
@@ -352,6 +379,22 @@ function NewThreadScreen(props: {
                 >
                   <Route size={14} />
                   Research → Execute
+                </button>
+              )}
+              {folder?.repo && (
+                <button
+                  type="button"
+                  className="chip"
+                  aria-pressed={ownTree}
+                  onClick={toggleOwnTree}
+                  title={
+                    ownTree
+                      ? "This thread gets its own git worktree and branch, so other threads in this repository are not affected"
+                      : `Work directly in the folder${folder.branch ? ` (branch ${folder.branch})` : ""}. Click to give the thread its own worktree and branch`
+                  }
+                >
+                  <GitBranch size={14} />
+                  {ownTree ? "Own worktree" : "Local"}
                 </button>
               )}
             </>
@@ -452,7 +495,7 @@ function ThreadScreen(props: {
     <section className="screen">
       <TopBar
         leading={props.leading}
-        project={folderName(thread.cwd)}
+        project={threadProject(thread)}
         title={thread.title}
         actions={
           <>
@@ -534,10 +577,21 @@ function ThreadScreen(props: {
               : "Ask anything"
         }
         footerStart={
-          <span className="chip chip--static" title={thread.cwd}>
-            <Folder size={14} />
-            {folderName(thread.cwd)}
-          </span>
+          <>
+            <span className="chip chip--static" title={thread.cwd}>
+              <Folder size={14} />
+              {threadProject(thread)}
+            </span>
+            {thread.worktree && (
+              <span
+                className="chip chip--static"
+                title={`Own worktree at ${thread.worktree.path}${thread.worktree.baseBranch ? `, branched from ${thread.worktree.baseBranch}` : ""}`}
+              >
+                <GitBranch size={14} />
+                {thread.worktree.branch}
+              </span>
+            )}
+          </>
         }
       />
     </section>

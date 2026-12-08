@@ -144,6 +144,18 @@ export interface PermissionRequest {
   askedAt: string;
 }
 
+/** A git worktree Mugen made for one thread, so threads don't share a working copy. */
+export interface ThreadWorktree {
+  /** The repository's own folder (its top level). */
+  repo: string;
+  /** The worktree's folder. The thread's cwd is in it. */
+  path: string;
+  /** The branch the thread works on, e.g. mugen/1a2b3c4d. */
+  branch: string;
+  /** The branch the repository was on when the thread started, if any. */
+  baseBranch: string | null;
+}
+
 export interface Thread {
   id: string;
   title: string;
@@ -158,6 +170,8 @@ export interface Thread {
   flow: Flow | null;
   /** The Claude Code session this thread was imported from. */
   importedFrom: string | null;
+  /** Set when the thread works in its own git worktree. */
+  worktree?: ThreadWorktree | null;
   /** Requests waiting for the user's answer. Empty unless access is "Ask first". */
   waiting: PermissionRequest[];
   running: boolean;
@@ -271,6 +285,8 @@ export type ClientMessage =
       permissionMode: PermissionMode;
       /** Start in Research → Review → Execute. Model, effort and access then come from it. */
       flow?: FlowSetup;
+      /** Work in a new git worktree on its own branch instead of in the folder itself. */
+      worktree?: boolean;
     }
   | { t: "thread.open"; threadId: string }
   | {
@@ -284,6 +300,8 @@ export type ClientMessage =
   | { t: "thread.delete"; threadId: string }
   | { t: "thread.archive"; threadId: string; archived: boolean }
   | { t: "server.info" }
+  /** Whether a folder is in a git repository, for the new-thread screen. */
+  | { t: "folder.info"; cwd: string }
   | { t: "turn.send"; threadId: string; text: string }
   | { t: "turn.interrupt"; threadId: string }
   /** Approve the plan: switch to the execute model and build it, with an optional note. */
@@ -328,6 +346,7 @@ export type ServerMessage =
   | { t: "git.status"; status: GitStatus }
   | { t: "git.file"; threadId: string; path: string; diff: FileDiff | null; note?: string }
   | { t: "server.info"; info: ServerInfo }
+  | { t: "folder.info"; cwd: string; repo: boolean; branch: string | null }
   /** Something finished that the user should hear about. */
   | { t: "notice"; message: string }
   | { t: "error"; message: string };

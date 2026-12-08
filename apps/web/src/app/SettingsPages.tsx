@@ -3,7 +3,7 @@ import { ArchiveRestore, Bell, Copy, ExternalLink, Monitor, Moon, Sun, Trash2 } 
 import type { ClientMessage, ServerInfo, Thread } from "@mugen/contracts";
 import { Button, DiffView, Logo, Segmented, Spinner, Switch } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
-import { folderName, relativeTime, threadTime } from "./format.ts";
+import { relativeTime, threadProject, threadTime } from "./format.ts";
 import { resetPrefs, setPrefs, usePrefs, type Accent } from "./prefs.ts";
 
 type Send = (msg: ClientMessage) => void;
@@ -305,7 +305,7 @@ export function ArchivePage(props: { threads: Thread[]; send: Send; onOpen: (id:
               <div className="setting__text">
                 <span className="setting__label">{t.title}</span>
                 <span className="setting__hint">
-                  {folderName(t.cwd)} · archived {relativeTime(t.archivedAt!) === "now" ? "just now" : `${relativeTime(t.archivedAt!)} ago`}
+                  {threadProject(t)} · archived {relativeTime(t.archivedAt!) === "now" ? "just now" : `${relativeTime(t.archivedAt!)} ago`}
                 </span>
               </div>
               <div className="setting__control setting__control--row">

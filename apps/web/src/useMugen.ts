@@ -30,6 +30,8 @@ interface State {
   gitFiles: Record<string, { diff: FileDiff | null; note?: string }>;
   /** About the server, for Settings → About; null until asked for. */
   serverInfo: ServerInfo | null;
+  /** Whether a folder is in a git repository, by the path the UI asked about. */
+  folders: Record<string, { repo: boolean; branch: string | null }>;
 }
 
 type Action =
@@ -52,6 +54,7 @@ const initial: State = {
   git: {},
   gitFiles: {},
   serverInfo: null,
+  folders: {},
 };
 
 export const gitKey = (threadId: string, path: string) => `${threadId}::${path}`;
@@ -115,6 +118,8 @@ function reducer(state: State, action: Action): State {
       };
     case "server.info":
       return { ...state, serverInfo: msg.info };
+    case "folder.info":
+      return { ...state, folders: { ...state.folders, [msg.cwd]: { repo: msg.repo, branch: msg.branch } } };
     case "import.sessions":
       return { ...state, importable: msg.sessions };
     case "notice":

@@ -10,6 +10,7 @@ import type {
   StoredEvent,
   Thread,
   ThreadEvent,
+  ThreadWorktree,
 } from "@mugen/contracts";
 
 export const DATA_DIR = process.env.MUGEN_HOME ?? join(homedir(), ".mugen");
@@ -55,6 +56,9 @@ if (!threadColumns.has("imported_from")) {
 }
 if (!threadColumns.has("archived_at")) {
   db.exec("ALTER TABLE threads ADD COLUMN archived_at TEXT");
+}
+if (!threadColumns.has("worktree")) {
+  db.exec("ALTER TABLE threads ADD COLUMN worktree TEXT");
 }
 
 // Every provider session a thread has held. A thread forgets its session when it
@@ -109,6 +113,7 @@ type ThreadRow = {
   flow: string | null;
   imported_from: string | null;
   archived_at: string | null;
+  worktree: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -127,6 +132,7 @@ const toThread = (r: ThreadRow): ThreadRecord => ({
   flow: r.flow ? (JSON.parse(r.flow) as Flow) : null,
   importedFrom: r.imported_from,
   archivedAt: r.archived_at,
+  worktree: r.worktree ? (JSON.parse(r.worktree) as ThreadWorktree) : null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -148,8 +154,8 @@ export function getThread(id: string): ThreadRecord | undefined {
 export function insertThread(t: ThreadRecord): void {
   db.prepare(
     `INSERT INTO threads (id, title, provider, model, effort, cwd, permission_mode,
-       provider_session_id, flow, imported_from, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       provider_session_id, flow, imported_from, worktree, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     t.id,
     t.title,
@@ -161,6 +167,7 @@ export function insertThread(t: ThreadRecord): void {
     t.providerSessionId,
     t.flow ? JSON.stringify(t.flow) : null,
     t.importedFrom,
+    t.worktree ? JSON.stringify(t.worktree) : null,
     t.createdAt,
     t.updatedAt,
   );

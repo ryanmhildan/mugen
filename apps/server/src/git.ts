@@ -7,7 +7,7 @@ import { run } from "./providers/cli.ts";
 
 const MAX_FILE = 300_000;
 
-const git = (cwd: string, args: string[], timeoutMs?: number) =>
+export const git = (cwd: string, args: string[], timeoutMs?: number) =>
   run("git", ["-C", cwd, "-c", "core.quotepath=false", ...args], timeoutMs);
 
 export async function gitStatus(threadId: string, cwd: string): Promise<GitStatus> {

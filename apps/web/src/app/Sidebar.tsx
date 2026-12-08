@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Import, PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
 import type { Thread } from "@mugen/contracts";
 import { IconButton, Logo, Spinner } from "../design/components.tsx";
-import { folderName, initials, threadTime } from "./format.ts";
+import { initials, threadProject, threadTime } from "./format.ts";
 import { usePrefs } from "./prefs.ts";
 
 export function Sidebar(props: {
@@ -56,7 +56,7 @@ export function Sidebar(props: {
         {threads.length > 0 && <div className="sidebar-section">Recent</div>}
         {query && threads.length === 0 && <p className="sidebar-empty">No thread matches.</p>}
         {threads.map((t) => {
-          const project = folderName(t.cwd);
+          const project = threadProject(t);
           return (
             <button
               key={t.id}

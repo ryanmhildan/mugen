@@ -6,6 +6,7 @@ import { Orchestrator } from "./orchestrator.ts";
 import { ProviderRegistry } from "./providers/registry.ts";
 import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
+import { repoInfo } from "./worktree.ts";
 
 const PORT = Number(process.env.MUGEN_PORT ?? 4870);
 // Local only for now. Remote access needs authentication first.
@@ -38,10 +39,9 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
   switch (msg.t) {
     case "threads.list":
       return send(ws, { t: "threads", threads: orchestrator.listThreads() });
-    case "thread.create": {
-      const thread = orchestrator.createThread(msg);
-      return send(ws, { t: "thread.created", thread });
-    }
+    case "thread.create":
+      void orchestrator.createThread(msg).then((thread) => send(ws, { t: "thread.created", thread }), fail(ws));
+      return;
     case "thread.open":
       return send(ws, {
         t: "history",
@@ -51,7 +51,15 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
     case "thread.update":
       return orchestrator.updateThread(msg.threadId, msg);
     case "thread.delete":
-      return orchestrator.deleteThread(msg.threadId);
+      void orchestrator
+        .deleteThread(msg.threadId)
+        .then((note) => note && send(ws, { t: "notice", message: `Thread deleted. ${note}` }), fail(ws));
+      return;
+    case "folder.info":
+      void repoInfo(msg.cwd)
+        .then((repo) => send(ws, { t: "folder.info", cwd: msg.cwd, repo: repo !== null, branch: repo?.branch ?? null }))
+        .catch(() => send(ws, { t: "folder.info", cwd: msg.cwd, repo: false, branch: null }));
+      return;
     case "thread.archive":
       return orchestrator.archiveThread(msg.threadId, msg.archived);
     case "server.info":

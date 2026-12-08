@@ -291,6 +291,10 @@ button.chip[aria-expanded="true"] {
 .chip--static {
   color: var(--text-muted);
 }
+button.chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
 .folder-form {
   display: flex;
   gap: var(--space-2);
