@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type {
   Effort,
+  Flow,
   PermissionMode,
   ProviderId,
   StoredEvent,
@@ -45,6 +46,9 @@ const threadColumns = new Set(
 if (!threadColumns.has("effort")) {
   db.exec("ALTER TABLE threads ADD COLUMN effort TEXT NOT NULL DEFAULT 'medium'");
 }
+if (!threadColumns.has("flow")) {
+  db.exec("ALTER TABLE threads ADD COLUMN flow TEXT");
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
@@ -76,6 +80,7 @@ type ThreadRow = {
   cwd: string;
   permission_mode: string;
   provider_session_id: string | null;
+  flow: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -91,6 +96,7 @@ const toThread = (r: ThreadRow): ThreadRecord => ({
   cwd: r.cwd,
   permissionMode: r.permission_mode as PermissionMode,
   providerSessionId: r.provider_session_id,
+  flow: r.flow ? (JSON.parse(r.flow) as Flow) : null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -112,8 +118,8 @@ export function getThread(id: string): ThreadRecord | undefined {
 export function insertThread(t: ThreadRecord): void {
   db.prepare(
     `INSERT INTO threads (id, title, provider, model, effort, cwd, permission_mode,
-       provider_session_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       provider_session_id, flow, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     t.id,
     t.title,
@@ -123,6 +129,7 @@ export function insertThread(t: ThreadRecord): void {
     t.cwd,
     t.permissionMode,
     t.providerSessionId,
+    t.flow ? JSON.stringify(t.flow) : null,
     t.createdAt,
     t.updatedAt,
   );
@@ -130,6 +137,8 @@ export function insertThread(t: ThreadRecord): void {
 
 const COLUMNS = {
   title: "title",
+  provider: "provider",
+  flow: "flow",
   model: "model",
   effort: "effort",
   permissionMode: "permission_mode",
@@ -145,7 +154,7 @@ export function updateThread(
   const sets = entries.map(([k]) => `${COLUMNS[k as keyof typeof COLUMNS]} = ?`);
   sets.push("updated_at = ?");
   db.prepare(`UPDATE threads SET ${sets.join(", ")} WHERE id = ?`).run(
-    ...(entries.map(([, v]) => v) as (string | null)[]),
+    ...entries.map(([, v]) => (v !== null && typeof v === "object" ? JSON.stringify(v) : v) as string | null),
     new Date().toISOString(),
     id,
   );

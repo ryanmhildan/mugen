@@ -14,7 +14,11 @@ export function Composer(props: {
   onModel: (id: string) => void;
   effort: Effort;
   onEffort: (e: Effort) => void;
-  lockedProvider?: ProviderId;
+  threadProvider?: ProviderId;
+  /** Replaces the model picker, e.g. with the flow picker. */
+  modelSlot?: ReactNode;
+  /** Shown above the box, e.g. the review card of a flow. */
+  above?: ReactNode;
   mode: PermissionMode;
   onMode: (m: PermissionMode) => void;
   placeholder?: string;
@@ -43,6 +47,7 @@ export function Composer(props: {
 
   return (
     <div className="composer-wrap">
+      {props.above}
       <div className="composer" onClick={(e) => e.target === e.currentTarget && area.current?.focus()}>
         <textarea
           ref={area}
@@ -56,13 +61,16 @@ export function Composer(props: {
         />
         <div className="composer-bar">
           <span className="spacer" />
-          <ModelPicker
-            model={props.model}
-            effort={props.effort}
-            onModel={props.onModel}
-            onEffort={props.onEffort}
-            lockedProvider={props.lockedProvider}
-          />
+          {props.modelSlot ?? (
+            <ModelPicker
+              model={props.model}
+              effort={props.effort}
+              onModel={props.onModel}
+              onEffort={props.onEffort}
+              threadProvider={props.threadProvider}
+              running={props.running}
+            />
+          )}
           {props.running ? (
             <IconButton label="Stop" tone="round" className="composer-send" onClick={props.onStop}>
               <Square size={11} fill="currentColor" />

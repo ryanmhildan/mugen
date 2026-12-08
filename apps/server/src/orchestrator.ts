@@ -3,6 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import {
   findModel,
   type Effort,
+  type FlowSetup,
   type PermissionMode,
   type ProviderId,
   type ServerMessage,
@@ -10,6 +11,7 @@ import {
   type Thread,
 } from "@mugen/contracts";
 import * as db from "./db.ts";
+import { executePrompt, researchPrompt, transcriptContext, withContext } from "./handoff.ts";
 import { antigravityAdapter } from "./providers/antigravity.ts";
 import { claudeAdapter } from "./providers/claude.ts";
 import { getProviderSettings } from "./providers/settings.ts";
@@ -62,23 +64,39 @@ export class Orchestrator {
     model: string;
     effort: Effort;
     permissionMode: PermissionMode;
+    flow?: FlowSetup;
   }): Thread {
     const cwd = input.cwd.trim();
     if (!cwd || !existsSync(cwd) || !statSync(cwd).isDirectory()) {
       throw new Error(`Folder not found: ${cwd || "(empty)"}`);
     }
-    const model = requireModel(input.model);
+    // In a flow the thread starts on the research model, read-only.
+    const flow = input.flow;
+    if (flow) requireEnabled(requireModel(flow.execute.model).provider);
+    const modelId = flow ? flow.research.model : input.model;
+    const model = requireModel(modelId);
     requireEnabled(model.provider);
     const now = new Date().toISOString();
     const record: db.ThreadRecord = {
       id: randomUUID(),
       title: "New thread",
       provider: model.provider,
-      model: input.model,
-      effort: input.effort,
+      model: modelId,
+      effort: flow ? flow.research.effort : input.effort,
       cwd,
-      permissionMode: input.permissionMode,
+      permissionMode: flow ? "plan" : input.permissionMode,
       providerSessionId: null,
+      flow: flow
+        ? {
+            research: { model: flow.research.model, effort: flow.research.effort },
+            execute: {
+              model: flow.execute.model,
+              effort: flow.execute.effort,
+              permissionMode: flow.execute.permissionMode,
+            },
+            stage: "research",
+          }
+        : null,
       createdAt: now,
       updatedAt: now,
     };
@@ -94,12 +112,43 @@ export class Orchestrator {
   ): void {
     const thread = this.getThread(id);
     const { model, effort, permissionMode, title } = patch;
-    // A provider session can't be continued by another provider. Handing a
-    // thread over to a different provider comes in stage 4.
     if (model && requireModel(model).provider !== thread.provider) {
-      throw new Error("This thread runs on another provider. Start a new thread to use this model.");
+      // Another provider can't continue this session: start a new one there
+      // and hand the transcript over on the next turn.
+      this.switchModel(thread, model, "switch");
+      db.updateThread(id, { effort, permissionMode, title });
+    } else {
+      db.updateThread(id, { model, effort, permissionMode, title });
     }
-    db.updateThread(id, { model, effort, permissionMode, title });
+    this.broadcast({ t: "thread", thread: this.getThread(id) });
+  }
+
+  private switchModel(thread: Thread, modelId: string, reason: "switch" | "execute"): void {
+    if (thread.running) throw new Error("Wait for this turn to finish, or stop it, before switching models.");
+    const model = requireModel(modelId);
+    requireEnabled(model.provider);
+    db.updateThread(thread.id, { provider: model.provider, model: modelId, providerSessionId: null });
+    this.record(thread.id, { kind: "handoff", fromModel: thread.model, toModel: modelId, reason });
+  }
+
+  /** Review approved: move to the execute model and build the plan. */
+  flowExecute(id: string, note?: string): void {
+    const thread = this.getThread(id);
+    const flow = thread.flow;
+    if (!flow || flow.stage !== "review") throw new Error("There is no plan waiting for review in this thread.");
+    if (thread.model !== flow.execute.model) this.switchModel(thread, flow.execute.model, "execute");
+    db.updateThread(id, {
+      effort: flow.execute.effort,
+      permissionMode: flow.execute.permissionMode,
+      flow: { ...flow, stage: "execute" },
+    });
+    this.sendTurn(id, executePrompt(note));
+  }
+
+  flowLeave(id: string): void {
+    const thread = this.getThread(id);
+    if (thread.running) throw new Error("Wait for this turn to finish first.");
+    db.updateThread(id, { flow: null });
     this.broadcast({ t: "thread", thread: this.getThread(id) });
   }
 
@@ -131,13 +180,26 @@ export class Orchestrator {
     if (thread.title === "New thread") {
       db.updateThread(threadId, { title: prompt.replace(/\s+/g, " ").slice(0, 60) });
     }
+
+    // What the agent gets can differ from what the transcript shows.
+    let agentPrompt = prompt;
+    if (thread.flow && (thread.flow.stage === "research" || thread.flow.stage === "review")) {
+      // Messages before the plan is approved refine the research.
+      agentPrompt = researchPrompt(prompt);
+      if (thread.flow.stage === "review") db.updateThread(threadId, { flow: { ...thread.flow, stage: "research" } });
+    }
+    if (!thread.providerSessionId) {
+      const context = transcriptContext(db.listEvents(threadId));
+      if (context) agentPrompt = withContext(context, agentPrompt);
+    }
     this.record(threadId, { kind: "user", text: prompt });
 
     const controller = new AbortController();
     this.running.set(threadId, controller);
-    this.broadcast({ t: "thread", thread: this.getThread(threadId) });
+    const current = this.getThread(threadId);
+    this.broadcast({ t: "thread", thread: current });
 
-    void this.runTurn(adapter, thread, prompt, controller);
+    void this.runTurn(adapter, current, agentPrompt, controller);
   }
 
   private async runTurn(
@@ -147,6 +209,9 @@ export class Orchestrator {
     controller: AbortController,
   ): Promise<void> {
     let ended = false;
+    let ok = false;
+    // A research step only goes to review when it wrote something to review.
+    let wrote = false;
     try {
       for await (const ev of adapter.runTurn({
         text: prompt,
@@ -165,7 +230,11 @@ export class Orchestrator {
         } else if (ev.type === "delta") {
           this.broadcast({ t: "delta", threadId: thread.id, text: ev.text });
         } else {
-          if (ev.event.kind === "turn_end") ended = true;
+          if (ev.event.kind === "assistant") wrote = true;
+          if (ev.event.kind === "turn_end") {
+            ended = true;
+            ok = ev.event.ok;
+          }
           this.record(thread.id, ev.event);
         }
       }
@@ -182,7 +251,10 @@ export class Orchestrator {
     } finally {
       if (!ended) this.record(thread.id, { kind: "turn_end", ok: false, error: "Turn ended without a result" });
       this.running.delete(thread.id);
-      db.updateThread(thread.id, {});
+      const flow = db.getThread(thread.id)?.flow;
+      if (flow?.stage === "research" && ok && wrote) db.updateThread(thread.id, { flow: { ...flow, stage: "review" } });
+      else if (flow?.stage === "execute") db.updateThread(thread.id, { flow: { ...flow, stage: "done" } });
+      else db.updateThread(thread.id, {});
       this.broadcast({ t: "thread", thread: this.getThread(thread.id) });
     }
   }

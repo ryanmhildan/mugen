@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Eye, FilePen, Search, ShieldOff } from "lucide-react";
+import { ArrowRight, Check, Eye, FilePen, Search, ShieldOff } from "lucide-react";
 import {
   EFFORTS,
   MODELS,
@@ -8,10 +8,11 @@ import {
   effortFor,
   findModel,
   type Effort,
+  type FlowSetup,
   type PermissionMode,
   type ProviderId,
 } from "@mugen/contracts";
-import { MenuItem, MenuLabel, Popover, ProviderMark } from "../design/components.tsx";
+import { Button, MenuItem, MenuLabel, Popover, ProviderMark } from "../design/components.tsx";
 import { useProviders } from "./providers.ts";
 
 const shortLabel = (id: string) =>
@@ -28,19 +29,22 @@ export function ModelPicker(props: {
   effort: Effort;
   onModel: (id: string) => void;
   onEffort: (e: Effort) => void;
-  /** Set for an existing thread: its session can't move to another provider yet. */
-  lockedProvider?: ProviderId;
+  /** Set for an existing thread: picking another provider hands the thread over. */
+  threadProvider?: ProviderId;
+  /** A turn is running: providers can't change until it ends. */
+  running?: boolean;
 }) {
   const current = findModel(props.model);
   const currentProvider = current?.provider ?? "claude";
   const [open, setOpen] = useState(false);
   const [provider, setProvider] = useState<ProviderId>(currentProvider);
   const [query, setQuery] = useState("");
-  const locked = props.lockedProvider !== undefined && provider !== props.lockedProvider;
+  const crossing = props.threadProvider !== undefined && provider !== props.threadProvider;
+  const locked = crossing && props.running;
   const effort = effortFor(props.model, props.effort);
   const providers = useProviders();
   // A thread keeps its provider in the rail even if it was turned off later.
-  const rail = PROVIDERS.filter((p) => providers.enabled(p.id) || p.id === props.lockedProvider);
+  const rail = PROVIDERS.filter((p) => providers.enabled(p.id) || p.id === props.threadProvider);
 
   const models = useMemo(
     () =>
@@ -107,8 +111,7 @@ export function ModelPicker(props: {
           </div>
           {locked ? (
             <p className="model-empty">
-              This thread runs on {providers.name(props.lockedProvider!)}.
-              Start a new thread to use these models.
+              Wait for this turn to finish, or stop it, to switch to {providers.name(provider)}.
             </p>
           ) : !providers.enabled(provider) ? (
             <p className="model-empty">
@@ -116,6 +119,12 @@ export function ModelPicker(props: {
             </p>
           ) : (
             <div role="menu">
+              {crossing && (
+                <p className="model-handoff">
+                  Switching hands this thread to {providers.name(provider)}: a new session that gets the
+                  conversation so far.
+                </p>
+              )}
               {models.map((m) => (
                 <MenuItem
                   key={m.id}
@@ -209,6 +218,96 @@ export function AccessPicker(props: { value: PermissionMode; onChange: (m: Permi
             />
           );
         })}
+      </div>
+    </Popover>
+  );
+}
+
+/**
+ * Research → Review → Execute: the research model works read-only and writes
+ * a plan; after the user approves it, the execute model builds it.
+ */
+export function FlowPicker(props: {
+  setup: FlowSetup;
+  onChange: (setup: FlowSetup) => void;
+  onOff: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const providers = useProviders();
+  const models = MODELS.filter((m) => providers.enabled(m.provider));
+  const research = findModel(props.setup.research.model);
+  const execute = findModel(props.setup.execute.model);
+
+  const column = (
+    label: string,
+    hint: string,
+    current: string,
+    pick: (id: string) => void,
+  ) => (
+    <div className="flow-col">
+      <MenuLabel>{label}</MenuLabel>
+      <p className="flow-col__hint">{hint}</p>
+      <div role="menu">
+        {models.map((m) => (
+          <MenuItem
+            key={m.id}
+            icon={<ProviderMark provider={m.provider} />}
+            label={m.label}
+            selected={m.id === current}
+            onSelect={() => pick(m.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <Popover
+      open={open}
+      onClose={() => setOpen(false)}
+      side="top"
+      align="end"
+      width={540}
+      trigger={
+        <button
+          type="button"
+          className="model-trigger"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          title="Research → Review → Execute"
+        >
+          {research && <ProviderMark provider={research.provider} size={15} />}
+          <span className="model-trigger__name">{shortLabel(props.setup.research.model)}</span>
+          <ArrowRight size={13} className="flow-arrow" />
+          {execute && <ProviderMark provider={execute.provider} size={15} />}
+          <span className="model-trigger__name">{shortLabel(props.setup.execute.model)}</span>
+        </button>
+      }
+    >
+      <div className="flow-panel">
+        {column("Research", "Reads and plans. Changes nothing.", props.setup.research.model, (id) =>
+          props.onChange({ ...props.setup, research: { model: id, effort: effortFor(id, props.setup.research.effort) } }),
+        )}
+        {column("Execute", "Builds the plan after you approve it.", props.setup.execute.model, (id) =>
+          props.onChange({
+            ...props.setup,
+            execute: { ...props.setup.execute, model: id, effort: effortFor(id, props.setup.execute.effort) },
+          }),
+        )}
+      </div>
+      <div className="flow-foot">
+        <span>Execute uses the access level below. Both steps use high reasoning.</span>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setOpen(false);
+            props.onOff();
+          }}
+        >
+          Turn off
+        </Button>
       </div>
     </Popover>
   );

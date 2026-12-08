@@ -52,8 +52,18 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
       `claude auth logout`; update runs `<cli> update`. Settings (enabled,
       display name, binary path) live in the `settings` table; a provider
       that is turned off can't start turns.
-- A thread stays on one provider: its native session can't move. Changing to a
-  model of another provider is refused until stage 4.
+- Switching a thread to another provider's model records a `handoff` event,
+  clears `providerSessionId` and sets the new provider. Whenever a turn starts
+  without a provider session in a thread that has history, `handoff.ts`
+  prepends the transcript so far (`transcriptContext`, capped at 60k chars,
+  keeping the first message and the most recent ones). The transcript the
+  user sees keeps the plain message.
+- Research → Review → Execute (`thread.flow`): the thread starts on the
+  research model in plan mode, and messages are wrapped in `researchPrompt`.
+  A research turn that ends ok and wrote text moves to `review`; the UI then
+  shows the review card. `flow.execute` switches to the execute model with its
+  access level and sends `executePrompt(note)`; after that turn the flow is
+  `done`. A message sent during review goes back to research.
 - `apps/web`: React + Vite. `useMugen.ts` holds the WebSocket and state.
   - `src/design/`: the design system. `tokens.css` (colors, type, space,
     radius, motion), `base.css`, `components.css` + `components.tsx`
@@ -93,7 +103,7 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 1. ✅ Server, threads in SQLite, Claude adapter, streaming web UI, resume.
 2. ✅ Antigravity adapter: ACP client over `agy acp`, Gemini 4 Neon/Carbon/Hydrogen.
 3. ✅ Shared event model for tool calls, permission requests and diffs.
-4. Switch provider mid-thread (hand the transcript over as context), plus a
+4. ✅ Switch provider mid-thread (hand the transcript over as context), plus a
    Research → Review → Execute mode.
 5. Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.
 6. Approval UI ("ask" mode via `canUseTool`), file diffs, git.

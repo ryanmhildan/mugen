@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Folder, Info, PanelLeft, Trash2, X } from "lucide-react";
+import { ClipboardCheck, Folder, Info, PanelLeft, Route, Trash2, X } from "lucide-react";
 import {
   DEFAULT_EFFORT,
+  DEFAULT_FLOW,
+  PERMISSION_MODES,
   DEFAULT_MODEL,
   MODELS,
   findModel,
   type Effort,
+  type FlowSetup,
   type PermissionMode,
   type StoredEvent,
   type Thread,
@@ -17,11 +20,24 @@ import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials } from "./app/format.ts";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen } from "./app/Settings.tsx";
-import { Button, IconButton, Input, Popover } from "./design/components.tsx";
+import { Badge, Button, IconButton, Input, Popover } from "./design/components.tsx";
+import { FlowPicker } from "./app/Pickers.tsx";
 import { DesignPage } from "./design/DesignPage.tsx";
 
 const LAST_CWD = "mugen.lastCwd";
 const SIDEBAR = "mugen.sidebar";
+const FLOW = "mugen.flow";
+const FLOW_ON = "mugen.flowOn";
+
+function loadFlow(): FlowSetup {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FLOW) ?? "null") as FlowSetup | null;
+    if (saved && findModel(saved.research.model) && findModel(saved.execute.model)) return saved;
+  } catch {
+    // Fall back to the default below.
+  }
+  return DEFAULT_FLOW;
+}
 
 function useHash() {
   const [hash, setHash] = useState(location.hash);
@@ -169,6 +185,7 @@ function Workspace({ settings }: { settings: boolean }) {
                 model: input.model,
                 effort: input.effort,
                 permissionMode: input.mode,
+                ...(input.flow ? { flow: input.flow } : {}),
               });
             }}
           />
@@ -209,9 +226,20 @@ function NewThreadScreen(props: {
     effort: Effort;
     mode: PermissionMode;
     text: string;
+    flow?: FlowSetup;
   }) => void;
 }) {
   const [cwd, setCwd] = useState(() => localStorage.getItem(LAST_CWD) ?? "");
+  const [flowOn, setFlowOn] = useState(() => localStorage.getItem(FLOW_ON) === "on");
+  const [flow, setFlow] = useState<FlowSetup>(loadFlow);
+  const toggleFlow = (on: boolean) => {
+    localStorage.setItem(FLOW_ON, on ? "on" : "off");
+    setFlowOn(on);
+  };
+  const changeFlow = (next: FlowSetup) => {
+    localStorage.setItem(FLOW, JSON.stringify(next));
+    setFlow(next);
+  };
   const [folderOpen, setFolderOpen] = useState(false);
   const [model, setModel] = useState(DEFAULT_MODEL);
   const [effort, setEffort] = useState<Effort>(DEFAULT_EFFORT);
@@ -251,17 +279,39 @@ function NewThreadScreen(props: {
           onMode={setMode}
           autoFocus
           canSubmit={cwd.trim().length > 0 && !props.busy}
+          placeholder={flowOn ? "Describe the task. It is researched first, then built after you approve the plan." : undefined}
+          modelSlot={flowOn ? <FlowPicker setup={flow} onChange={changeFlow} onOff={() => toggleFlow(false)} /> : undefined}
           onSubmit={() => {
-            props.onStart({ cwd: cwd.trim(), model, effort, mode, text: draft.trim() });
+            props.onStart({
+              cwd: cwd.trim(),
+              model,
+              effort,
+              mode,
+              text: draft.trim(),
+              ...(flowOn ? { flow: { ...flow, execute: { ...flow.execute, permissionMode: mode } } } : {}),
+            });
             setDraft("");
           }}
           footerStart={
-            <FolderPicker
-              cwd={cwd}
-              onChange={setCwd}
-              open={folderOpen}
-              onOpenChange={setFolderOpen}
-            />
+            <>
+              <FolderPicker
+                cwd={cwd}
+                onChange={setCwd}
+                open={folderOpen}
+                onOpenChange={setFolderOpen}
+              />
+              {!flowOn && (
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => toggleFlow(true)}
+                  title="Research with one model, review the plan, then build it with another"
+                >
+                  <Route size={14} />
+                  Research → Execute
+                </button>
+              )}
+            </>
           }
         />
       </div>
@@ -338,6 +388,11 @@ function ThreadScreen(props: {
 }) {
   const { thread, send } = props;
   const [draft, setDraft] = useState("");
+  const flow = thread.flow;
+  const reviewing = flow?.stage === "review" && !thread.running;
+  const last = props.events?.at(-1)?.event;
+  // Research ended but wrote no plan (the agent can stop after a refused step).
+  const noPlan = flow?.stage === "research" && !thread.running && last?.kind === "turn_end";
 
   return (
     <section className="screen">
@@ -346,6 +401,8 @@ function ThreadScreen(props: {
         project={folderName(thread.cwd)}
         title={thread.title}
         actions={
+          <>
+          {flow && flow.stage !== "done" && <FlowBadge stage={flow.stage} />}
           <IconButton
             label="Delete thread"
             onClick={() => {
@@ -356,6 +413,7 @@ function ThreadScreen(props: {
           >
             <Trash2 size={16} />
           </IconButton>
+          </>
         }
       />
       <Transcript events={props.events} live={props.live} running={thread.running} cwd={thread.cwd} />
@@ -373,10 +431,23 @@ function ThreadScreen(props: {
         onModel={(model) => send({ t: "thread.update", threadId: thread.id, model })}
         effort={thread.effort}
         onEffort={(effort) => send({ t: "thread.update", threadId: thread.id, effort })}
-        lockedProvider={thread.provider}
+        threadProvider={thread.provider}
+        above={
+          reviewing && flow ? (
+            <ReviewCard thread={thread} send={send} />
+          ) : noPlan ? (
+            <NoPlanCard thread={thread} send={send} />
+          ) : undefined
+        }
         mode={thread.permissionMode}
         onMode={(permissionMode) => send({ t: "thread.update", threadId: thread.id, permissionMode })}
-        placeholder={thread.running ? "Working… type your next message" : "Ask anything"}
+        placeholder={
+          thread.running
+            ? "Working… type your next message"
+            : reviewing
+              ? "Ask for changes to the plan…"
+              : "Ask anything"
+        }
         footerStart={
           <span className="chip chip--static" title={thread.cwd}>
             <Folder size={14} />
@@ -385,5 +456,90 @@ function ThreadScreen(props: {
         }
       />
     </section>
+  );
+}
+
+const STAGE_LABELS = { research: "Researching", review: "Review the plan", execute: "Executing" } as const;
+
+function FlowBadge({ stage }: { stage: keyof typeof STAGE_LABELS }) {
+  return (
+    <Badge tone={stage === "review" ? "accent" : "neutral"} dot>
+      {STAGE_LABELS[stage]}
+    </Badge>
+  );
+}
+
+/** Shown when the research is done: approve the plan and hand it to the execute model. */
+function ReviewCard(props: { thread: Thread; send: Send }) {
+  const { thread, send } = props;
+  const flow = thread.flow!;
+  const [note, setNote] = useState("");
+  const providers = useProviders();
+  const model = findModel(flow.execute.model);
+  const access = PERMISSION_MODES.find((m) => m.id === flow.execute.permissionMode)?.label;
+  const off = model ? !providers.enabled(model.provider) : true;
+
+  const execute = () => send({ t: "flow.execute", threadId: thread.id, ...(note.trim() ? { note: note.trim() } : {}) });
+
+  return (
+    <div className="review-card" role="region" aria-label="Plan review">
+      <div className="review-card__head">
+        <ClipboardCheck size={18} />
+        <div>
+          <h2>Plan ready for review</h2>
+          <p>
+            Read the research above. Ask for changes below, or approve it and {model?.label ?? flow.execute.model} builds
+            it with {access?.toLowerCase()} access and the whole conversation as context.
+          </p>
+        </div>
+      </div>
+      <div className="review-card__actions">
+        <Input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !off) execute();
+          }}
+          placeholder="Notes for the build (optional)"
+          aria-label="Notes for the build"
+        />
+        <Button variant="ghost" size="sm" onClick={() => send({ t: "flow.leave", threadId: thread.id })}>
+          Leave flow
+        </Button>
+        <Button variant="primary" size="sm" disabled={off} onClick={execute}>
+          Execute with {model?.label.replace(/^Claude /, "") ?? flow.execute.model}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function NoPlanCard(props: { thread: Thread; send: Send }) {
+  const { thread, send } = props;
+  return (
+    <div className="review-card" role="region" aria-label="Research">
+      <div className="review-card__head">
+        <ClipboardCheck size={18} />
+        <div>
+          <h2>No plan yet</h2>
+          <p>The research ended without a written plan. Ask for it, or leave the flow and keep chatting.</p>
+        </div>
+      </div>
+      <div className="review-card__actions">
+        <span className="spacer" />
+        <Button variant="ghost" size="sm" onClick={() => send({ t: "flow.leave", threadId: thread.id })}>
+          Leave flow
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() =>
+            send({ t: "turn.send", threadId: thread.id, text: "Write the implementation plan now, in your reply." })
+          }
+        >
+          Ask for the plan
+        </Button>
+      </div>
+    </div>
   );
 }

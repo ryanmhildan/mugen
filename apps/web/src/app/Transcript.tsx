@@ -15,8 +15,8 @@ import {
   SquareTerminal,
   Wrench,
 } from "lucide-react";
-import type { FileDiff, StoredEvent, ThreadEvent, ToolKind } from "@mugen/contracts";
-import { Badge, DiffView, Spinner } from "../design/components.tsx";
+import { findModel, type FileDiff, type StoredEvent, type ThreadEvent, type ToolKind } from "@mugen/contracts";
+import { Badge, DiffView, ProviderMark, Spinner } from "../design/components.tsx";
 import { toolSummary, truncate } from "./format.ts";
 
 type ToolCall = Extract<ThreadEvent, { kind: "tool_call" }>;
@@ -68,7 +68,7 @@ export function Transcript(props: {
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [events?.length, live]);
+  }, [events?.length, live, running]);
 
   return (
     <div className="transcript" ref={scroller}>
@@ -107,6 +107,19 @@ export function Transcript(props: {
                   {ev.reason && <span className="permission__reason">· {ev.reason}</span>}
                 </div>
               );
+            case "handoff": {
+              const to = findModel(ev.toModel);
+              return (
+                <div key={e.seq} className="handoff" role="separator">
+                  <span className="handoff__label">
+                    {to && <ProviderMark provider={to.provider} size={12} />}
+                    {ev.reason === "execute" ? "Plan approved · building with" : "Handed over to"}{" "}
+                    {to?.label ?? ev.toModel}
+                    <span className="permission__reason">from {findModel(ev.fromModel)?.label ?? ev.fromModel}</span>
+                  </span>
+                </div>
+              );
+            }
             case "tool_result":
               return null;
             case "turn_end":

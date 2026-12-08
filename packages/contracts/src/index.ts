@@ -102,6 +102,27 @@ export interface ProviderInfo {
   busy: "checking" | ProviderAction | null;
 }
 
+/**
+ * Research → Review → Execute: one model researches read-only and writes a
+ * plan, the user reviews it, then another model builds it with the whole
+ * conversation handed over.
+ */
+export type FlowStage = "research" | "review" | "execute" | "done";
+
+export interface FlowSetup {
+  research: { model: string; effort: Effort };
+  execute: { model: string; effort: Effort; permissionMode: PermissionMode };
+}
+
+export interface Flow extends FlowSetup {
+  stage: FlowStage;
+}
+
+export const DEFAULT_FLOW: FlowSetup = {
+  research: { model: "gemini-4-neon", effort: "high" },
+  execute: { model: "claude-opus-5-5", effort: "high", permissionMode: "acceptEdits" },
+};
+
 export interface Thread {
   id: string;
   title: string;
@@ -112,6 +133,8 @@ export interface Thread {
   permissionMode: PermissionMode;
   /** The provider's own session id, used to resume the conversation. */
   providerSessionId: string | null;
+  /** Set while the thread runs Research → Review → Execute. */
+  flow: Flow | null;
   running: boolean;
   createdAt: string;
   updatedAt: string;
@@ -159,6 +182,8 @@ export type ThreadEvent =
    * A permission the agent asked for and how it was answered. Mugen answers
    * from the thread's access level until the approval UI (stage 6).
    */
+  /** The thread moved to a model of another provider, which got the transcript so far. */
+  | { kind: "handoff"; fromModel: string; toModel: string; reason: "switch" | "execute" }
   | {
       kind: "permission";
       toolId?: string;
@@ -188,6 +213,8 @@ export type ClientMessage =
       model: string;
       effort: Effort;
       permissionMode: PermissionMode;
+      /** Start in Research → Review → Execute. Model, effort and access then come from it. */
+      flow?: FlowSetup;
     }
   | { t: "thread.open"; threadId: string }
   | {
@@ -201,6 +228,10 @@ export type ClientMessage =
   | { t: "thread.delete"; threadId: string }
   | { t: "turn.send"; threadId: string; text: string }
   | { t: "turn.interrupt"; threadId: string }
+  /** Approve the plan: switch to the execute model and build it, with an optional note. */
+  | { t: "flow.execute"; threadId: string; note?: string }
+  /** Leave the flow and keep chatting with the current model. */
+  | { t: "flow.leave"; threadId: string }
   | { t: "providers.list" }
   | { t: "providers.refresh"; id?: ProviderId }
   | { t: "provider.settings"; id: ProviderId; patch: Partial<ProviderSettings> }

@@ -51,6 +51,10 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
       return orchestrator.sendTurn(msg.threadId, msg.text);
     case "turn.interrupt":
       return orchestrator.interrupt(msg.threadId);
+    case "flow.execute":
+      return orchestrator.flowExecute(msg.threadId, msg.note);
+    case "flow.leave":
+      return orchestrator.flowLeave(msg.threadId);
     case "providers.list":
       return send(ws, { t: "providers", providers: providers.list() });
     case "providers.refresh":

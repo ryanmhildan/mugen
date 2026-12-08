@@ -921,3 +921,95 @@ button.chip[aria-expanded="true"] {
 .permission__reason {
   color: var(--text-faint);
 }
+
+/* Provider handoff and flows */
+.model-handoff {
+  margin: 0 0 var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+.flow-arrow {
+  color: var(--text-faint);
+}
+.flow-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.flow-col + .flow-col {
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--border-subtle);
+}
+.flow-col__hint {
+  margin: 0 var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.flow-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.flow-foot span {
+  flex: 1;
+}
+.handoff {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.handoff::before,
+.handoff::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+.handoff__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.review-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.review-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.review-card__head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+.review-card__head p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.review-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.review-card__actions .ui-input {
+  flex: 1;
+}
