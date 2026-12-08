@@ -31,6 +31,13 @@ It works with **Claude Code**, **Antigravity** and **Codex**. Each one runs
 through its own official CLI and your own sign-in, so Mugen never sees a
 token or a password.
 
+### Research → Review → Execute
+
+![Gemini researches the task, the plan waits for review, then Claude builds it](docs/screenshots/demo.gif)
+
+<sub>A replay of a real run: Gemini 4 Carbon researched the task, the plan was
+reviewed, and Claude Sonnet 5.5 made the change with the research as context.</sub>
+
 ## What you get
 
 - **Your subscriptions.** Mugen drives the agents you are already signed in to.
