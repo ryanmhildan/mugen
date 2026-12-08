@@ -4,7 +4,9 @@ import { IMAGE_TYPES, type Effort, type PermissionMode, type ProviderId } from "
 import type { DraftImages } from "./draftImages.ts";
 import { splitPath, type MentionSource } from "./mention.ts";
 import { useMentions } from "./useMentions.ts";
-import { Frost, IconButton, Snowfall } from "../design/components.tsx";
+import type { SlashCommand } from "./slash.ts";
+import { useSlash } from "./useSlash.ts";
+import { Badge, Frost, IconButton, Snowfall } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
 import { isSendKey, usePrefs } from "./prefs.ts";
 
@@ -34,6 +36,8 @@ export function Composer(props: {
   attach?: DraftImages;
   /** The folder whose files @ can mention. */
   mentions?: MentionSource;
+  /** What a message starting with / can run or send. */
+  commands?: SlashCommand[];
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -43,10 +47,13 @@ export function Composer(props: {
   const hasImages = (attach?.images.length ?? 0) > 0;
   const canSubmit = (props.canSubmit ?? true) && (props.draft.trim().length > 0 || hasImages) && !props.running;
   const mention = useMentions(props.mentions, props.draft, props.onDraft, area);
+  const slash = useSlash(props.commands, props.draft, props.onDraft, area);
   const listId = useId();
+  const menuOpen = mention.open || slash.open;
+  const activeOption = slash.open ? slash.active : mention.active;
   // Winter: snow falls onto the chat bar, unless a card above it needs the room.
   const frosted = style === "winter";
-  const snowing = frosted && snowfall === "on" && !props.above && !mention.open;
+  const snowing = frosted && snowfall === "on" && !props.above && !menuOpen;
 
   const files = (list: DataTransfer | null) => Array.from(list?.files ?? []);
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -78,7 +85,7 @@ export function Composer(props: {
   }, [props.draft]);
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (mention.onKey(e)) return;
+    if (slash.onKey(e) || mention.onKey(e)) return;
     if (isSendKey(e, sendKey) && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (canSubmit) props.onSubmit();
@@ -88,7 +95,31 @@ export function Composer(props: {
   return (
     <div className="composer-wrap">
       {props.above}
-      {mention.open && (
+      {slash.open && (
+        <div className="ui-popover mention-menu" id={listId} role="listbox" aria-label="Commands">
+          {slash.matches.map((cmd, i) => (
+            <button
+              key={`${cmd.tag}:${cmd.name}`}
+              type="button"
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === slash.active}
+              className="ui-menu-item mention-menu__item slash-menu__item"
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => slash.setActive(i)}
+              onClick={() => slash.pick(cmd)}
+            >
+              <span className="slash-menu__name">
+                /{cmd.name}
+                {cmd.hint && <span className="slash-menu__hint">{cmd.hint}</span>}
+              </span>
+              <span className="slash-menu__desc">{cmd.description}</span>
+              <Badge>{cmd.tag}</Badge>
+            </button>
+          ))}
+        </div>
+      )}
+      {mention.open && !slash.open && (
         <div className="ui-popover mention-menu" id={listId} role="listbox" aria-label="Files">
           {mention.files.map((path, i) => {
             const { dir, name } = splitPath(path);
@@ -145,14 +176,18 @@ export function Composer(props: {
           onChange={(e) => {
             props.onDraft(e.target.value);
             mention.trackCaret();
+            slash.trackCaret();
           }}
-          onSelect={mention.trackCaret}
+          onSelect={() => {
+            mention.trackCaret();
+            slash.trackCaret();
+          }}
           onKeyDown={onKey}
-          role={props.mentions ? "combobox" : undefined}
-          aria-expanded={props.mentions ? mention.open : undefined}
-          aria-controls={mention.open ? listId : undefined}
-          aria-autocomplete={props.mentions ? "list" : undefined}
-          aria-activedescendant={mention.open ? `${listId}-${mention.active}` : undefined}
+          role={props.mentions || props.commands ? "combobox" : undefined}
+          aria-expanded={props.mentions || props.commands ? menuOpen : undefined}
+          aria-controls={menuOpen ? listId : undefined}
+          aria-autocomplete={props.mentions || props.commands ? "list" : undefined}
+          aria-activedescendant={menuOpen ? `${listId}-${activeOption}` : undefined}
           onPaste={onPaste}
           placeholder={props.placeholder ?? (props.mentions ? "Ask anything, @ to mention a file" : "Ask anything")}
           aria-label="Message"

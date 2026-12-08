@@ -113,6 +113,17 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   then letters in order). Picking a file writes `@path` (quoted when it has
   spaces) into the message; agents get it as plain text and open the file
   themselves.
+- Slash commands (`slash.ts`, `useSlash.ts`, server `commands.ts`): a
+  message that starts with `/` opens a menu while the caret is in its first
+  word. Mugen's own commands act at once and send nothing: `/new`,
+  `/changes`, and `/plan`, `/ask`, `/edits`, `/full` for the access level.
+  For Claude models the menu adds `/compact` (once the thread has a session)
+  and Claude Code's custom commands and skills, which `commands.list` reads
+  from `<cwd>/.claude/{commands,skills}` and the user's Claude config
+  (`CLAUDE_CONFIG_DIR`; a project command wins over a user one of the same
+  name). Picking one writes `/name ` into the message and Claude Code
+  expands it when the turn runs. Agent commands are left out during
+  research and review, where the message is wrapped.
 - Import (`importer.ts`): lists `~/.claude/projects/<folder>/<id>.jsonl`
   (or `CLAUDE_CONFIG_DIR`) by peeking at the first and last 256 KB, and
   converts a whole file into events: typed user text (without

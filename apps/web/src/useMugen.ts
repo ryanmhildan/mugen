@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type {
+  AgentCommand,
   ClaudeSessionInfo,
   ClientMessage,
   FileDiff,
@@ -37,6 +38,8 @@ interface State {
   worktrees: MugenWorktree[] | null;
   /** The answer to the latest @-mention search. */
   fileSearch: { cwd: string; query: string; files: string[] } | null;
+  /** Claude Code's commands for the / menu, for the folder last asked about. */
+  agentCommands: { cwd: string; commands: AgentCommand[] } | null;
 }
 
 type Action =
@@ -62,6 +65,7 @@ const initial: State = {
   folders: {},
   worktrees: null,
   fileSearch: null,
+  agentCommands: null,
 };
 
 export const gitKey = (threadId: string, path: string) => `${threadId}::${path}`;
@@ -127,6 +131,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, serverInfo: msg.info };
     case "files":
       return { ...state, fileSearch: { cwd: msg.cwd, query: msg.query, files: msg.files } };
+    case "commands":
+      return { ...state, agentCommands: { cwd: msg.cwd, commands: msg.commands } };
     case "folder.info":
       return { ...state, folders: { ...state.folders, [msg.cwd]: { repo: msg.repo, branch: msg.branch } } };
     case "worktrees":

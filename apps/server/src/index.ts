@@ -8,6 +8,7 @@ import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
 import { serveAttachment } from "./attachments.ts";
 import { folderFiles, rankFiles } from "./files.ts";
+import { agentCommands } from "./commands.ts";
 import { chooseFolderNative } from "./folderDialog.ts";
 import { discardWorktree, listWorktrees, mergeWorktree, repoInfo, unmergedCount } from "./worktree.ts";
 
@@ -79,6 +80,8 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
       return void folderFiles(msg.cwd)
         .then((files) => send(ws, { t: "files", cwd: msg.cwd, query: msg.query, files: rankFiles(files, msg.query) }))
         .catch(() => send(ws, { t: "files", cwd: msg.cwd, query: msg.query, files: [] }));
+    case "commands.list":
+      return send(ws, { t: "commands", cwd: msg.cwd, commands: agentCommands(msg.cwd) });
     case "folder.info":
       void repoInfo(msg.cwd)
         .then((repo) => send(ws, { t: "folder.info", cwd: msg.cwd, repo: repo !== null, branch: repo?.branch ?? null }))

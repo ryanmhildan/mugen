@@ -348,6 +348,8 @@ export type ClientMessage =
   | { t: "folder.choose"; requestId: string; defaultPath?: string }
   /** Files in a folder whose path matches what was typed after @ in the composer. */
   | { t: "files.search"; cwd: string; query: string }
+  /** Claude Code's own slash commands (custom commands and skills) for a folder. */
+  | { t: "commands.list"; cwd: string }
   | { t: "turn.send"; threadId: string; text: string; images?: ImageUpload[] }
   | { t: "turn.interrupt"; threadId: string }
   /** Approve the plan: switch to the execute model and build it, with an optional note. */
@@ -372,6 +374,19 @@ export type ClientMessage =
   | { t: "providers.refresh"; id?: ProviderId }
   | { t: "provider.settings"; id: ProviderId; patch: Partial<ProviderSettings> }
   | { t: "provider.action"; id: ProviderId; action: ProviderAction };
+
+/**
+ * A slash command of Claude Code that the / menu offers: a custom command
+ * (`.claude/commands`) or a skill (`.claude/skills`), from the project or
+ * from the user's own config. It is sent as `/name args` text.
+ */
+export interface AgentCommand {
+  name: string;
+  description: string;
+  argumentHint?: string;
+  scope: "project" | "user";
+  kind: "command" | "skill";
+}
 
 /** About this Mugen server, for Settings → About. */
 export interface ServerInfo {
@@ -402,6 +417,7 @@ export type ServerMessage =
   | { t: "folder.chosen"; requestId: string; path: string | null; error?: string }
   /** Paths relative to `cwd`, with forward slashes, best match first. */
   | { t: "files"; cwd: string; query: string; files: string[] }
+  | { t: "commands"; cwd: string; commands: AgentCommand[] }
   | { t: "worktrees"; worktrees: MugenWorktree[] }
   /** Something finished that the user should hear about. */
   | { t: "notice"; message: string }

@@ -1525,6 +1525,25 @@ button.chip[aria-pressed="true"] {
   font-size: var(--text-sm);
 }
 
+.slash-menu__name {
+  flex: none;
+  font-weight: var(--weight-medium);
+}
+.slash-menu__hint {
+  margin-left: var(--space-1);
+  color: var(--text-muted);
+  font-weight: normal;
+}
+.slash-menu__desc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Project folder menu on the new-thread screen */
 .folder-menu__item {
   display: flex;

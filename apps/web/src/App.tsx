@@ -5,6 +5,7 @@ import {
   PERMISSION_MODES,
   MODELS,
   findModel,
+  type AgentCommand,
   type Effort,
   type FileDiff,
   type FlowSetup,
@@ -20,6 +21,7 @@ import { Composer } from "./app/Composer.tsx";
 import { useDraftImages } from "./app/draftImages.ts";
 import { toUploads } from "./app/images.ts";
 import type { MentionSource } from "./app/mention.ts";
+import { accessCommands, agentSlashCommands, type SlashCommand } from "./app/slash.ts";
 import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials, recentFolders, relativePaths, samePath, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
@@ -225,6 +227,8 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             git={state.git[active.id]}
             gitFiles={state.gitFiles}
             fileSearch={state.fileSearch}
+            agentCommands={state.agentCommands}
+            onNew={() => setActiveId(null)}
             onArchive={() => {
               send({ t: "thread.archive", threadId: active.id, archived: true });
               setActiveId(null);
@@ -240,6 +244,8 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             onAskFolder={askFolder}
             fileSearch={state.fileSearch}
             onSearchFiles={(cwd, query) => send({ t: "files.search", cwd, query })}
+            agentCommands={state.agentCommands}
+            onListCommands={(cwd) => send({ t: "commands.list", cwd })}
             onStart={(input) => {
               localStorage.setItem(LAST_CWD, input.cwd);
               setPending({ text: input.text, images: input.images });
@@ -282,6 +288,17 @@ function TopBar(props: { leading?: ReactNode; project?: string; title: string; a
   );
 }
 
+type AgentCommandsResult = { cwd: string; commands: AgentCommand[] } | null;
+
+/** Claude Code's commands for the / menu, asked for whenever the folder changes. */
+function useAgentCommands(cwd: string, claude: boolean, list: (cwd: string) => void, result: AgentCommandsResult): SlashCommand[] {
+  useEffect(() => {
+    if (claude && cwd) list(cwd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cwd, claude]);
+  return claude && result && result.cwd === cwd ? agentSlashCommands(result.commands) : [];
+}
+
 function NewThreadScreen(props: {
   busy: boolean;
   leading: ReactNode;
@@ -291,6 +308,8 @@ function NewThreadScreen(props: {
   chooseFolder: ChooseFolder;
   fileSearch: MentionSource["result"];
   onSearchFiles: (cwd: string, query: string) => void;
+  agentCommands: AgentCommandsResult;
+  onListCommands: (cwd: string) => void;
   onStart: (input: {
     cwd: string;
     model: string;
@@ -345,6 +364,15 @@ function NewThreadScreen(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providers.list, model]);
 
+  // Research wraps the message, so Claude Code would not see a leading /name.
+  const claudeCommands = useAgentCommands(
+    cwd.trim(),
+    findModel(model)?.provider === "claude" && !flowOn,
+    props.onListCommands,
+    props.agentCommands,
+  );
+  const newCommands = [...accessCommands(setMode), ...claudeCommands];
+
   return (
     <section className="screen">
       <TopBar leading={props.leading} project={project ?? undefined} title="New thread" />
@@ -385,6 +413,7 @@ function NewThreadScreen(props: {
             attach.clear();
           }}
           attach={attach}
+          commands={newCommands}
           mentions={
             cwd.trim()
               ? { cwd: cwd.trim(), search: (q) => props.onSearchFiles(cwd.trim(), q), result: props.fileSearch }
@@ -571,6 +600,8 @@ function ThreadScreen(props: {
   git: GitStatus | undefined;
   gitFiles: Record<string, { diff: FileDiff | null; note?: string }>;
   fileSearch: MentionSource["result"];
+  agentCommands: AgentCommandsResult;
+  onNew: () => void;
   onArchive: () => void;
 }) {
   const { thread, send } = props;
@@ -590,6 +621,25 @@ function ThreadScreen(props: {
   // Research ended but wrote no plan (the agent can stop after a refused step).
   const noPlan = flow?.stage === "research" && !thread.running && last?.kind === "turn_end";
 
+  // Research wraps the message, so Claude Code would not see a leading /name.
+  const researching = flow?.stage === "research" || flow?.stage === "review";
+  const claude = thread.provider === "claude" && findModel(thread.model)?.provider === "claude" && !researching;
+  const claudeCommands = useAgentCommands(thread.cwd, claude, (cwd) => send({ t: "commands.list", cwd }), props.agentCommands);
+  const toggleChanges = () => {
+    if (!changesOpen) send({ t: "git.status", threadId: thread.id });
+    setChangesOpen(!changesOpen);
+  };
+  const commands: SlashCommand[] = [
+    { name: "new", description: "Start a new thread", tag: "Mugen", run: props.onNew },
+    { name: "changes", description: changesOpen ? "Close the Changes panel" : "Open the Changes panel", tag: "Mugen", run: toggleChanges },
+    ...accessCommands((permissionMode) => send({ t: "thread.update", threadId: thread.id, permissionMode })),
+    // Claude Code's own; only a session that exists has anything to compact.
+    ...(claude && thread.providerSessionId
+      ? [{ name: "compact", description: "Summarize the conversation so far to free up context", tag: "Claude Code" }]
+      : []),
+    ...claudeCommands,
+  ];
+
   return (
     <section className="screen">
       <TopBar
@@ -604,10 +654,7 @@ function ThreadScreen(props: {
             variant="ghost"
             aria-pressed={changesOpen}
             icon={<GitCompare size={14} />}
-            onClick={() => {
-              if (!changesOpen) send({ t: "git.status", threadId: thread.id });
-              setChangesOpen(!changesOpen);
-            }}
+            onClick={toggleChanges}
           >
             Changes{changed ? ` · ${changed}` : ""}
           </Button>
@@ -655,6 +702,7 @@ function ThreadScreen(props: {
           attach.clear();
         }}
         attach={attach}
+        commands={commands}
         mentions={{
           cwd: thread.cwd,
           search: (query) => send({ t: "files.search", cwd: thread.cwd, query }),
