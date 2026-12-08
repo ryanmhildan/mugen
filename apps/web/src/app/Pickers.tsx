@@ -142,7 +142,9 @@ export function ModelPicker(props: {
         <div className="model-effort">
           <div className="model-effort__head">
             <span>Reasoning</span>
-            <span className="model-effort__model">{shortLabel(props.model)}</span>
+            <span className="model-effort__model" title={shortLabel(props.model)}>
+              {shortLabel(props.model)}
+            </span>
           </div>
           <div role="menu">
             {EFFORTS.filter((e) => current?.efforts.includes(e.id) ?? true).map((e) => (

@@ -438,7 +438,7 @@ button.chip[aria-pressed="true"] {
 }
 .model-panel {
   display: grid;
-  grid-template-columns: 44px 1fr 170px;
+  grid-template-columns: 44px 1fr 220px;
   min-height: 300px;
   margin: calc(var(--space-1) * -1);
 }
@@ -511,6 +511,7 @@ button.chip[aria-pressed="true"] {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   height: 34px;
   margin-bottom: var(--space-2);
   padding: 0 var(--space-2);
@@ -518,7 +519,11 @@ button.chip[aria-pressed="true"] {
   font-size: var(--text-sm);
 }
 .model-effort__model {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .model-effort__item {
   display: flex;
@@ -1596,6 +1601,8 @@ a.sidebar-action--link {
 }
 :root[data-style="winter"] .composer {
   position: relative;
+  /* Above the snow canvas: the pickers open inside this box and must cover the snow. */
+  z-index: 3;
   isolation: isolate;
   border-color: var(--frost-edge);
   border-top-color: var(--frost-rim);
