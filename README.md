@@ -21,7 +21,7 @@
 
 </div>
 
-![A Mugen thread: tool calls, an inline diff, a blocked command and a handoff from Codex to Claude](docs/screenshots/thread.png)
+![Mugen on start: recent threads, and a new thread ready for a project folder](docs/screenshots/thread.png)
 
 Mugen runs the coding agents on your machine and gives them one fast
 interface. Research a change with Gemini, review the plan, then let Claude or
