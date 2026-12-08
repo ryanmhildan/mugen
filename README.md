@@ -16,7 +16,7 @@
 ![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-3c873a)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![Electron](https://img.shields.io/badge/Electron-45-47848f)
-![Platform](https://img.shields.io/badge/platform-Windows-a593ff)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-a593ff)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 </div>
@@ -80,10 +80,20 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
 
 ## Install
 
-Download the Windows installer from
+Download Mugen from
 [Releases](https://github.com/ryanmhildan/mugen/releases/latest), or build
 from source with [Node.js 24](https://nodejs.org) or newer. Either way you
 need at least one agent below.
+
+| System | Download |
+| --- | --- |
+| Windows | `Mugen-Setup-<version>.exe` |
+| Ubuntu, Debian | `Mugen-<version>-amd64.deb`: `sudo apt install ./Mugen-<version>-amd64.deb` |
+| Other Linux | `Mugen-<version>-x86_64.AppImage`: `chmod +x` it and run it |
+
+Linux builds come with the releases after 0.2.0. On Ubuntu 24.04 and newer,
+use the `.deb`: an AppImage can't use Chromium's sandbox there and only starts
+with `--no-sandbox`. The Windows installer and the AppImage update themselves.
 
 ### Set up an agent
 
@@ -153,7 +163,7 @@ handed to the new agent as context.
 | [`packages/contracts`](packages/contracts) | Wire types shared by the server and its clients |
 | [`apps/server`](apps/server) | Orchestrator, provider adapters, git, session import (Node, `ws`, `node:sqlite`) |
 | [`apps/web`](apps/web) | React + Vite UI and the design system, shown at `#/design` |
-| [`apps/desktop`](apps/desktop) | Electron shell and the Windows installer |
+| [`apps/desktop`](apps/desktop) | Electron shell, auto-update, Windows and Linux installers |
 
 **Security.** The server listens on `127.0.0.1` only and accepts WebSocket
 connections from local pages only. Mugen never reads, stores or forwards
@@ -173,7 +183,8 @@ it).
 - [x] A git worktree and branch per thread
 - [x] Auto-update from GitHub Releases
 - [x] v0.2.0 release: worktrees and auto-update
-- [ ] macOS and Linux builds
+- [x] Linux builds (AppImage, .deb) and releases built by GitHub Actions
+- [ ] macOS builds
 - [ ] Remote access with authentication
 
 ## About the name
