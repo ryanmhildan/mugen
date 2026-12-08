@@ -219,12 +219,12 @@ export type ThreadEvent =
       /** File changes reported with the result. */
       diffs?: FileDiff[];
     }
-  /**
-   * A permission the agent asked for and how it was answered. Mugen answers
-   * from the thread's access level until the approval UI (stage 6).
-   */
   /** The thread moved to a model of another provider, which got the transcript so far. */
   | { kind: "handoff"; fromModel: string; toModel: string; reason: "switch" | "execute" }
+  /**
+   * A permission the agent asked for and how it was answered: by the user in
+   * Ask first, else by the thread's access level.
+   */
   | {
       kind: "permission";
       toolId?: string;

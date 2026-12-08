@@ -142,6 +142,10 @@ push.
 
 ## How it works
 
+The full write-up, with diagrams of a turn, the three protocols, handoff,
+worktrees and the trust boundaries, is in
+[docs/architecture.md](docs/architecture.md).
+
 ```
 Web UI (React)  ──WebSocket──  Server (Node)
                                 ├─ Orchestrator: threads, turns, events
