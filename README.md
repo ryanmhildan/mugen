@@ -58,8 +58,9 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   and every agent sees them. Type `@` to mention a file of the project.
 - **Bring your history.** Import Claude Code sessions and continue them as a
   branch. The original session is never changed.
-- **Made to be used all day.** Dark, light or system theme, accent colors, snowfall, text
-  size, send key, desktop notifications and an archive.
+- **Made to be used all day.** Two styles (Winter, with snow settling on the
+  chat bar and frost on it, and Night), dark, light or system theme, accent
+  colors, text size, send key, desktop notifications and an archive.
 
 <table>
   <tr>
@@ -193,6 +194,8 @@ it).
 - [x] Image attachments for every agent
 - [x] v0.3.0 release: image attachments, first Linux builds
 - [x] Mention files with `@` in the composer
+- [x] Project folder from recent folders or the system's folder dialog
+- [x] v0.4.0 release: `@` mentions, folder picker, Winter and Night styles
 - [ ] macOS builds
 - [ ] Remote access with authentication
 

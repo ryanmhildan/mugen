@@ -1,6 +1,6 @@
 {
   "name": "mugen",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "MIT",
   "description": "One desktop for your coding agents: Claude Code, Antigravity and more, on the subscriptions you already have.",
