@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArchiveRestore, Bell, Copy, ExternalLink, FolderX, Monitor, Moon, RefreshCw, Sun, Trash2 } from "lucide-react";
+import { ArchiveRestore, Bell, Copy, Download, ExternalLink, FolderX, Monitor, Moon, RefreshCw, Sun, Trash2 } from "lucide-react";
 import type { ClientMessage, MugenWorktree, ServerInfo, Thread } from "@mugen/contracts";
 import { Button, DiffView, Logo, Segmented, Spinner, Switch } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
 import { folderName, relativeTime, threadProject, threadTime } from "./format.ts";
 import { resetPrefs, setPrefs, usePrefs, type Accent } from "./prefs.ts";
+import { updateText, useUpdates } from "./updates.ts";
 
 type Send = (msg: ClientMessage) => void;
 
@@ -441,6 +442,9 @@ export function AboutPage(props: { info: ServerInfo | null; send: Send }) {
   const { info, send } = props;
   const [copied, setCopied] = useState(false);
   useEffect(() => send({ t: "server.info" }), [send]);
+  const updates = useUpdates();
+  const update = updates.info;
+  const busy = update ? ["checking", "downloading"].includes(update.state.status) : false;
 
   return (
     <SettingsPanel title="About" description="One desktop for your coding agents.">
@@ -451,6 +455,41 @@ export function AboutPage(props: { info: ServerInfo | null; send: Send }) {
           <div className="about-card__version">{info ? `Version ${info.version}` : <Spinner size={10} />}</div>
         </div>
       </div>
+      {update && updates.bridge && (
+        <Group>
+          {update.enabled ? (
+            <>
+              <Setting label="Updates" hint={updateText(update.state)}>
+                {update.state.status === "ready" ? (
+                  <Button size="sm" variant="primary" icon={<Download size={14} />} onClick={() => void updates.bridge!.install()}>
+                    Restart to update
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    icon={busy ? <Spinner size={12} /> : <RefreshCw size={14} />}
+                    disabled={busy}
+                    onClick={() => void updates.bridge!.check()}
+                  >
+                    Check now
+                  </Button>
+                )}
+              </Setting>
+              <Setting label="Check automatically" hint="When Mugen starts and every few hours. Updates come from GitHub Releases.">
+                <Switch
+                  checked={update.auto}
+                  onChange={(on) => void updates.bridge!.setAuto(on)}
+                  label="Check for updates automatically"
+                />
+              </Setting>
+            </>
+          ) : (
+            <Setting label="Updates" hint="Updates work in the installed app. This copy runs from source.">
+              <span />
+            </Setting>
+          )}
+        </Group>
+      )}
       <Group>
         <Setting label="Server" hint="Runs on this computer only.">
           <code className="setting__code">{info?.address ?? "…"}</code>

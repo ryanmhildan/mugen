@@ -374,3 +374,34 @@ export type ServerMessage =
   /** Something finished that the user should hear about. */
   | { t: "notice"; message: string }
   | { t: "error"; message: string };
+
+/** Where the desktop app's updater is, for Settings → About. */
+export type UpdateState =
+  | { status: "idle" }
+  | { status: "checking" }
+  | { status: "none"; checkedAt: string }
+  | { status: "downloading"; version: string; percent: number }
+  | { status: "ready"; version: string }
+  | { status: "error"; message: string };
+
+export interface UpdateInfo {
+  /** False outside the installed app, where there is nothing to update. */
+  enabled: boolean;
+  /** Check on start and every few hours. */
+  auto: boolean;
+  /** The installed version. */
+  version: string;
+  state: UpdateState;
+}
+
+/** What the desktop app's preload offers the page, as `window.mugenDesktop`. */
+export interface DesktopBridge {
+  updates: {
+    get(): Promise<UpdateInfo>;
+    check(): Promise<void>;
+    /** Quit, install the downloaded update and start again. */
+    install(): Promise<void>;
+    setAuto(on: boolean): Promise<UpdateInfo>;
+    onChange(listener: (info: UpdateInfo) => void): () => void;
+  };
+}

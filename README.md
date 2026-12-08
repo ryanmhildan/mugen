@@ -171,7 +171,8 @@ it).
 - [x] Tests and CI on Windows and Linux
 - [x] v0.1.0 release with a Windows installer
 - [x] A git worktree and branch per thread
-- [ ] macOS and Linux builds, auto-update
+- [x] Auto-update from GitHub Releases
+- [ ] macOS and Linux builds
 - [ ] Remote access with authentication
 
 ## About the name

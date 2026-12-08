@@ -9,6 +9,15 @@ directories:
 files:
   - package.json
   - out/**
+# Releases on GitHub carry latest.yml, which the updater reads.
+publish:
+  provider: github
+  owner: ryanmhildan
+  repo: mugen
+# The packaged app is "mugen", not the workspace name, so downloaded updates
+# wait in %LOCALAPPDATA%\mugen-updater.
+extraMetadata:
+  name: mugen
 npmRebuild: false
 nodeGypRebuild: false
 asar: true

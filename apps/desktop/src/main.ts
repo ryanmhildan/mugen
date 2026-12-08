@@ -4,6 +4,7 @@ import { createWriteStream, existsSync } from "node:fs";
 import { get } from "node:http";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { setupUpdates } from "./updates.ts";
 
 // The desktop shell: starts the Mugen server as a Node process (Electron's own
 // binary with ELECTRON_RUN_AS_NODE) and shows the web app in a window.
@@ -97,7 +98,12 @@ function createWindow(url: string): void {
     autoHideMenuBar: true,
     show: false,
     ...(existsSync(icon) ? { icon } : {}),
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      preload: join(app.getAppPath(), "out", "preload.cjs"),
+    },
   });
   const origin = new URL(url).origin;
   // Links leave the app for the user's browser; the window only shows Mugen.
@@ -130,6 +136,10 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("window-all-closed", () => app.quit());
   app.whenReady().then(async () => {
+    setupUpdates(
+      () => window?.webContents,
+      () => (quitting = true),
+    );
     try {
       createWindow(DEV ? DEV_URL : await startServer());
     } catch (err) {

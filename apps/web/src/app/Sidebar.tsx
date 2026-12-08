@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Import, PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
+import { Download, Import, PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
 import type { Thread } from "@mugen/contracts";
-import { IconButton, Logo, Spinner } from "../design/components.tsx";
+import { Button, IconButton, Logo, Spinner } from "../design/components.tsx";
 import { initials, threadProject, threadTime } from "./format.ts";
 import { usePrefs } from "./prefs.ts";
+import { useUpdates } from "./updates.ts";
 
 export function Sidebar(props: {
   threads: Thread[];
@@ -14,6 +15,7 @@ export function Sidebar(props: {
   onImport: () => void;
   onCollapse: () => void;
 }) {
+  const updates = useUpdates();
   const [query, setQuery] = useState("");
   const { timeFormat } = usePrefs();
   const threads = useMemo(() => {
@@ -88,6 +90,17 @@ export function Sidebar(props: {
           <Palette size={16} />
         </a>
         <span className="spacer" />
+        {updates.info?.state.status === "ready" && (
+          <Button
+            size="sm"
+            variant="primary"
+            icon={<Download size={14} />}
+            title={`Mugen ${updates.info.state.version} is downloaded`}
+            onClick={() => void updates.bridge?.install()}
+          >
+            Restart to update
+          </Button>
+        )}
         <span
           className={`conn__dot ${props.connected ? "on" : ""}`}
           role="status"

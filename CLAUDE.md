@@ -141,6 +141,17 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   instead. `childEnv()` drops `ELECTRON_RUN_AS_NODE` for agent commands.
   Server and web are unpacked from the asar (`asarUnpack`); the log is
   `server.log` in Electron's userData. `--dev` loads Vite on 5180 instead.
+  Updates (`updates.ts`, electron-updater): the GitHub provider in
+  `electron-builder.yml` (`publish`) reads `latest.yml` from the newest
+  release, downloads in the background and installs on restart or quit
+  (silent NSIS, same folder). Checks 10 s after start and every 4 h unless
+  turned off (`updates.json` in userData). The page gets
+  `window.mugenDesktop` (`DesktopBridge` in contracts) from `preload.ts`;
+  IPC answers only the window's own page. Settings → About shows the state
+  and the sidebar a Restart to update button. Only the installed app
+  updates; `MUGEN_UPDATE_CONFIG=<app-update.yml>` points an unpacked build
+  at a test feed (a generic provider on localhost), which never installs on
+  quit. An unpacked build shares the installed app's userData folder.
 - `apps/web`: React + Vite. `useMugen.ts` holds the WebSocket and state.
   - `src/design/`: the design system. `tokens.css` (colors, type, space,
     radius, motion), `base.css`, `components.css` + `components.tsx`
@@ -194,7 +205,11 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 - Version in every `package.json` and `MUGEN_VERSION` (contracts).
 - `npm run dist` builds `apps/desktop/release/Mugen-Setup-<version>.exe`
   (unsigned). Release notes live in `docs/releases/v<version>.md`, with the
-  installer's SHA-256. The GitHub release is made by the user.
+  installer's SHA-256. The GitHub release is made by the user, and must
+  carry `Mugen-Setup-<version>.exe`, its `.blockmap` and `latest.yml` from
+  `apps/desktop/release`: the updater of every installed copy reads
+  `latest.yml` from the newest release. v0.1.0 has no updater, so its users
+  download v0.2.0 by hand once.
 - `.gitattributes` keeps text files LF everywhere.
 
 ## Rules

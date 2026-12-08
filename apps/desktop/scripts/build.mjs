@@ -1,5 +1,6 @@
 // Builds everything the desktop app loads into apps/desktop/out:
-//   main.cjs      Electron main process
+//   main.cjs      Electron main process, with the updater
+//   preload.cjs   the bridge the page gets as window.mugenDesktop
 //   server/       the Mugen server, bundled into one ES module
 //   web/          the built web app
 //   icon.png      rendered from the logo
@@ -21,6 +22,16 @@ mkdirSync(out, { recursive: true });
 await build({
   entryPoints: [join(desktop, "src", "main.ts")],
   outfile: join(out, "main.cjs"),
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node24",
+  external: ["electron"],
+  logLevel: "warning",
+});
+await build({
+  entryPoints: [join(desktop, "src", "preload.ts")],
+  outfile: join(out, "preload.cjs"),
   bundle: true,
   platform: "node",
   format: "cjs",
