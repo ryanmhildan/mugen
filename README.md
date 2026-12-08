@@ -11,6 +11,7 @@
 [How it works](#how-it-works) ·
 [Roadmap](#roadmap)
 
+[![CI](https://github.com/ryanmhildan/mugen/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanmhildan/mugen/actions/workflows/ci.yml)
 ![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-3c873a)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![Electron](https://img.shields.io/badge/Electron-45-47848f)
@@ -105,6 +106,16 @@ npm run dist          # Windows installer in apps/desktop/release
 The desktop app runs the same server in the background and uses the Claude
 Code you installed, so the installer stays small (about 120 MB).
 
+### Checks
+
+```powershell
+npm run typecheck
+npm test              # node:test, no agent or network needed
+```
+
+GitHub Actions runs both, plus the web build, on Windows and Linux for every
+push.
+
 ## How it works
 
 ```
@@ -143,8 +154,8 @@ it).
 - [x] Import Claude Code sessions
 - [x] Ask first approvals, Changes panel, commit
 - [x] Electron app, Windows installer, settings
+- [x] Tests and CI on Windows and Linux
 - [ ] Release builds on GitHub
-- [ ] Tests and CI
 - [ ] macOS and Linux builds, auto-update
 - [ ] Remote access with authentication
 

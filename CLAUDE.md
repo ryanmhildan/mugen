@@ -10,6 +10,7 @@ its own name and logo. It is not a fork: do not copy T3 Code's code or branding.
 npm install
 npm run dev        # server on 127.0.0.1:4870, web on http://localhost:5180
 npm run typecheck
+npm test           # node:test via tsx: apps/server/test, apps/web/test
 npm run desktop    # build apps/desktop/out and open the Electron app
 npm run dist       # installer in apps/desktop/release (NSIS on Windows)
 ```
@@ -157,6 +158,16 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   of Mugen's own identity and keep their own colors.
 - Don't show controls that do nothing yet (attachments, voice): add them with
   their feature.
+
+## Tests
+
+- `node:test` with `tsx`, no extra test framework. Tests need no agent, no
+  network and no sign-in: they cover pure mapping code and use temp folders.
+- `importer.ts` and `db.ts` read `CLAUDE_CONFIG_DIR` / `MUGEN_HOME` when they
+  load, so their tests set the variable first and then `await import(...)`.
+- `git.test.ts` makes a temp repo with its own user config, so it runs on CI.
+- `.github/workflows/ci.yml`: typecheck, test and web build on Windows and
+  Ubuntu (Electron's binary download is skipped there).
 
 ## Rules
 
