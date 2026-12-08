@@ -218,7 +218,10 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   reads `latest*.yml` from the newest published release. v0.1.0 has no
   updater, so its users download v0.2.0 by hand once.
 - Linux: the AppImage updates itself; on Ubuntu 24.04 and newer an AppImage
-  can't use Chromium's sandbox, so the `.deb` is the one to recommend there.
+  can't use Chromium's sandbox and aborts at start unless run with
+  `--no-sandbox`, so the `.deb` is the one to recommend there. The build
+  renders the icon with `--no-sandbox` on Linux for the same reason. Paths
+  are compared with `realpathSync.native` (Windows runners use 8.3 temp names).
   Sign in opens the first terminal found (`x-terminal-emulator`,
   `gnome-terminal`, `konsole`, `xfce4-terminal`, `xterm`; Terminal on macOS,
   `terminalLaunch` in `cli.ts`).

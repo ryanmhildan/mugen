@@ -58,7 +58,11 @@ await build({
 execSync("npm run build -w @mugen/web", { cwd: root, stdio: "inherit" });
 cpSync(join(root, "apps", "web", "dist"), join(out, "web"), { recursive: true });
 
-execSync(`npx electron "${join(desktop, "scripts", "icon.cjs")}" "${join(root, "apps", "web", "public", "favicon.svg")}" "${join(out, "icon.png")}"`, {
+// Ubuntu 24.04 and newer refuse Chromium's sandbox to an Electron from npm (its
+// helper is not setuid root); rendering our own SVG doesn't need it.
+// icon.cjs reads its last two arguments, so the switch goes first.
+const noSandbox = process.platform === "linux" ? "--no-sandbox " : "";
+execSync(`npx electron ${noSandbox}"${join(desktop, "scripts", "icon.cjs")}" "${join(root, "apps", "web", "public", "favicon.svg")}" "${join(out, "icon.png")}"`, {
   cwd: desktop,
   stdio: "inherit",
 });

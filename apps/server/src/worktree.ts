@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { MugenWorktree, ThreadWorktree } from "@mugen/contracts";
 import { DATA_DIR, rememberWorktreeRepo } from "./db.ts";
@@ -35,8 +35,16 @@ export async function repoInfo(cwd: string): Promise<RepoInfo | null> {
 
 const output = (r: { stdout: string; stderr: string }) => (r.stderr || r.stdout).trim();
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+/** A path as the file system spells it: long names for 8.3 ones, links followed. */
+function realPath(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
 const samePath = (a: string, b: string) =>
-  process.platform === "win32" ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b);
+  process.platform === "win32" ? realPath(a).toLowerCase() === realPath(b).toLowerCase() : realPath(a) === realPath(b);
 
 /** Where Mugen keeps the worktrees of one repository. */
 function worktreeRoot(repoTop: string): string {
