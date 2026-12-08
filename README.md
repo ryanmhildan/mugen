@@ -1,51 +1,93 @@
+<div align="center">
+
+<img src="apps/web/public/favicon.svg" width="72" height="72" alt="Mugen logo">
+
 # Mugen
 
-One desktop for your coding agents. Mugen drives the agents you are already
-signed in to (Claude Code, Antigravity and Codex) and shows them in one fast
-interface, so you can research with one model and build with another.
+**One desktop for your coding agents.**
 
-![A thread: tool calls, an inline diff, a blocked command and a handoff from Codex to Claude](docs/screenshots/thread.png)
+[Features](#what-you-get) ·
+[Install](#install) ·
+[How it works](#how-it-works) ·
+[Roadmap](#roadmap)
 
-## Features
+![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-3c873a)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![Electron](https://img.shields.io/badge/Electron-45-47848f)
+![Platform](https://img.shields.io/badge/platform-Windows-a593ff)
 
-- **Three agents, one thread list.** Claude, Antigravity (Gemini) and Codex
-  threads stream live and resume where they left off.
-- **Switch provider mid-thread.** Pick another model and the new agent gets the
-  conversation so far as context.
+</div>
+
+![A Mugen thread: tool calls, an inline diff, a blocked command and a handoff from Codex to Claude](docs/screenshots/thread.png)
+
+Mugen runs the coding agents on your machine and gives them one fast
+interface. Research a change with Gemini, review the plan, then let Claude or
+Codex build it, all in the same thread.
+
+It works with **Claude Code**, **Antigravity** and **Codex**. Each one runs
+through its own official CLI and your own sign-in, so Mugen never sees a
+token or a password.
+
+## What you get
+
+- **Your subscriptions.** Mugen drives the agents you are already signed in to.
+  It has no login of its own and resells nothing.
+- **Every agent in one place.** Switch models in the middle of a thread. The new
+  agent gets the conversation so far as context.
 - **Research → Review → Execute.** One model researches in plan mode, you review
-  the plan, another model builds it.
-- **Ask first.** Approve or deny each edit and command as the agent asks for it,
-  or choose Plan only, Accept edits or Full access.
-- **Changes panel.** Git status, per-file diffs and commit. Pushing stays with
-  you.
-- **Import Claude Code sessions** from `~/.claude/projects` and continue them
-  as a branch; the original session file is never changed.
-- **Settings.** Providers (sign-in status, updates, CLI paths), dark, light or
-  system theme, accent colors, text size, send key, defaults for new threads,
-  desktop notifications, diff style and an archive.
-- **Desktop app** (Electron) with a Windows installer.
+  the plan, another model builds it with the access you choose.
+- **You stay in control.** Plan only, Ask first, Accept edits or Full access.
+  In Ask first, every edit and command waits for your approval.
+- **Git built in.** See changed files and their diffs, then commit with one
+  button. Pushing stays with you.
+- **Bring your history.** Import Claude Code sessions and continue them as a
+  branch. The original session is never changed.
+- **Made to be used all day.** Dark, light or system theme, accent colors, text
+  size, send key, desktop notifications and an archive.
 
-| Review the plan before it is built | Pick any model and its reasoning effort |
-| --- | --- |
-| ![Research finished, the plan waits for review](docs/screenshots/review.png) | ![The model picker with Claude, Antigravity and Codex](docs/screenshots/models.png) |
-| **Git changes and diffs per file** | **Light theme** |
-| ![The Changes panel with a file diff](docs/screenshots/changes.png) | ![A Gemini thread in the light theme](docs/screenshots/light.png) |
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/review.png" alt="Research finished, the plan waits for review"></td>
+    <td width="50%"><img src="docs/screenshots/models.png" alt="The model picker with Claude, Antigravity and Codex models"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Review the plan before another model builds it</sub></td>
+    <td align="center"><sub>Every model and its reasoning effort in one picker</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/changes.png" alt="The Changes panel with a file diff"></td>
+    <td width="50%"><img src="docs/screenshots/light.png" alt="A Gemini thread in the light theme"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Git status and per-file diffs</sub></td>
+    <td align="center"><sub>Light theme with the jade accent</sub></td>
+  </tr>
+</table>
 
-![Settings: each provider with its version, sign-in and plan](docs/screenshots/settings-providers.png)
+## Install
 
-## Requirements
+Mugen is built from source for now. You need [Node.js 24](https://nodejs.org)
+or newer and at least one agent below.
 
-- Node.js 24+
-- Claude Code, signed in: `claude auth login`
-- Antigravity CLI 1.5.1 or newer (`agy update`), signed in with Google
-- Codex CLI (`npm i -g @openai/codex`, or the Codex app), signed in: `codex login`
+### Set up an agent
 
-You need only the agents you want to use. Mugen never sees your credentials:
-each agent runs with its own official login.
+| Agent | Install | Sign in |
+| --- | --- | --- |
+| Claude Code | [Claude Code](https://claude.com/product/claude-code) | `claude auth login` |
+| Antigravity | Antigravity CLI 1.5.1 or newer (`agy update`) | run `agy` and sign in with Google |
+| Codex | `npm i -g @openai/codex`, or the Codex app | `codex login` |
 
-## Run
+Settings → Providers shows which agents Mugen found, their version and whether
+you are signed in. You can update them, sign in or out, and point Mugen at a
+different binary from there.
+
+![Settings → Providers with Claude, Antigravity and Codex signed in](docs/screenshots/settings-providers.png)
+
+### Run in the browser
 
 ```powershell
+git clone https://github.com/ryanmhildan/mugen.git
+cd mugen
 npm install
 npm run dev
 ```
@@ -60,7 +102,7 @@ npm run dist          # Windows installer in apps/desktop/release
 ```
 
 The desktop app runs the same server in the background and uses the Claude
-Code you installed (`claude`), so the installer stays small.
+Code you installed, so the installer stays small (about 120 MB).
 
 ## How it works
 
@@ -75,26 +117,46 @@ Web UI (React)  ──WebSocket──  Server (Node)
 ```
 
 Every provider sits behind an adapter that turns its own protocol into one
-shared event format (messages, tool calls with paths, commands and diffs,
-permission answers), so the UI and storage never depend on a specific agent.
-When a thread switches provider, the transcript so far goes to the new agent
-as context.
+shared event format: messages, tool calls with their paths, commands and
+diffs, and permission answers. The UI and the database never depend on a
+specific agent. When a thread switches provider, the transcript so far is
+handed to the new agent as context.
 
 | Folder | What it holds |
 | --- | --- |
-| `packages/contracts` | Wire types shared by server and clients |
-| `apps/server` | Node + `ws` + `node:sqlite`: orchestrator, adapters, git, import |
-| `apps/web` | React + Vite UI and the design system (`#/design`) |
-| `apps/desktop` | Electron shell and installer |
+| [`packages/contracts`](packages/contracts) | Wire types shared by the server and its clients |
+| [`apps/server`](apps/server) | Orchestrator, provider adapters, git, session import (Node, `ws`, `node:sqlite`) |
+| [`apps/web`](apps/web) | React + Vite UI and the design system, shown at `#/design` |
+| [`apps/desktop`](apps/desktop) | Electron shell and the Windows installer |
 
-The server listens on 127.0.0.1 only and checks the WebSocket origin. Data
-lives in `~/.mugen/mugen.db` (`MUGEN_HOME` to change it).
+**Security.** The server listens on `127.0.0.1` only and accepts WebSocket
+connections from local pages only. Mugen never reads, stores or forwards
+agent credentials. Data lives in `~/.mugen/mugen.db` (set `MUGEN_HOME` to move
+it).
+
+## Roadmap
+
+- [x] Claude, Antigravity and Codex adapters with streaming and resume
+- [x] Shared event model for tool calls, diffs and permissions
+- [x] Switch provider mid-thread, Research → Review → Execute
+- [x] Import Claude Code sessions
+- [x] Ask first approvals, Changes panel, commit
+- [x] Electron app, Windows installer, settings
+- [ ] Release builds on GitHub
+- [ ] Tests and CI
+- [ ] macOS and Linux builds, auto-update
+- [ ] Remote access with authentication
+
+## About the name
+
+無限 (*mugen*) means "without limit" in Japanese. The logo is one unbroken
+loop: one interface, any agent.
 
 ## Trademarks
 
 Claude is a trademark of Anthropic. Antigravity and Gemini are trademarks of
-Google. Codex, ChatGPT and GPT are trademarks of OpenAI. Their logos are shown
-only to mark which agent is in use (icons from
+Google. Codex, ChatGPT and GPT are trademarks of OpenAI. Their logos appear
+only to show which agent is in use (icons from
 [LobeHub Icons](https://github.com/lobehub/lobe-icons), MIT). Mugen is an
 independent project and is not affiliated with or endorsed by any of these
 companies.
