@@ -135,6 +135,8 @@ export interface Thread {
   providerSessionId: string | null;
   /** Set while the thread runs Research → Review → Execute. */
   flow: Flow | null;
+  /** The Claude Code session this thread was imported from. */
+  importedFrom: string | null;
   running: boolean;
   createdAt: string;
   updatedAt: string;
@@ -205,6 +207,18 @@ export interface StoredEvent {
   event: ThreadEvent;
 }
 
+/** A Claude Code session on disk (~/.claude/projects) that can be imported. */
+export interface ClaudeSessionInfo {
+  id: string;
+  /** The folder the session ran in. */
+  cwd: string;
+  title: string;
+  updatedAt: string;
+  sizeBytes: number;
+  /** The Mugen thread that already holds this session, if any. */
+  threadId: string | null;
+}
+
 export type ClientMessage =
   | { t: "threads.list" }
   | {
@@ -232,6 +246,9 @@ export type ClientMessage =
   | { t: "flow.execute"; threadId: string; note?: string }
   /** Leave the flow and keep chatting with the current model. */
   | { t: "flow.leave"; threadId: string }
+  | { t: "import.list" }
+  /** Copy a Claude Code session into a new thread that resumes it. */
+  | { t: "import.claude"; sessionId: string }
   | { t: "providers.list" }
   | { t: "providers.refresh"; id?: ProviderId }
   | { t: "provider.settings"; id: ProviderId; patch: Partial<ProviderSettings> }
@@ -248,6 +265,7 @@ export type ServerMessage =
   /** Streaming text of the assistant message in progress. Not persisted. */
   | { t: "delta"; threadId: string; text: string }
   | { t: "providers"; providers: ProviderInfo[] }
+  | { t: "import.sessions"; sessions: ClaudeSessionInfo[] }
   /** Something finished that the user should hear about. */
   | { t: "notice"; message: string }
   | { t: "error"; message: string };

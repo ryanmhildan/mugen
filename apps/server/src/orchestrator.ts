@@ -11,6 +11,7 @@ import {
   type Thread,
 } from "@mugen/contracts";
 import * as db from "./db.ts";
+import { listClaudeSessions, readClaudeSession } from "./importer.ts";
 import { executePrompt, researchPrompt, transcriptContext, withContext } from "./handoff.ts";
 import { antigravityAdapter } from "./providers/antigravity.ts";
 import { claudeAdapter } from "./providers/claude.ts";
@@ -86,6 +87,7 @@ export class Orchestrator {
       cwd,
       permissionMode: flow ? "plan" : input.permissionMode,
       providerSessionId: null,
+      importedFrom: null,
       flow: flow
         ? {
             research: { model: flow.research.model, effort: flow.research.effort },
@@ -143,6 +145,36 @@ export class Orchestrator {
       flow: { ...flow, stage: "execute" },
     });
     this.sendTurn(id, executePrompt(note));
+  }
+
+  listImportable() {
+    return listClaudeSessions(db.threadsBySession());
+  }
+
+  /** Copies a Claude Code session into a thread, or returns the thread that already has it. */
+  importClaude(sessionId: string): Thread {
+    const existing = db.threadsBySession().get(sessionId);
+    if (existing) return this.getThread(existing);
+    const session = readClaudeSession(sessionId);
+    const record: db.ThreadRecord = {
+      id: randomUUID(),
+      title: session.title,
+      provider: "claude",
+      model: session.model,
+      effort: "medium",
+      cwd: session.cwd,
+      permissionMode: "acceptEdits",
+      providerSessionId: sessionId,
+      importedFrom: sessionId,
+      flow: null,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    };
+    db.insertThread(record);
+    db.insertEvents(record.id, session.events);
+    const thread = this.withState(record);
+    this.broadcast({ t: "thread", thread });
+    return thread;
   }
 
   flowLeave(id: string): void {
@@ -220,6 +252,8 @@ export class Orchestrator {
         effort: thread.effort,
         permissionMode: thread.permissionMode,
         resumeSessionId: thread.providerSessionId,
+        // An imported session is still Claude Code's own: branch off it.
+        forkSession: thread.importedFrom !== null && thread.providerSessionId === thread.importedFrom,
         signal: controller.signal,
       })) {
         if (ev.type === "session") {

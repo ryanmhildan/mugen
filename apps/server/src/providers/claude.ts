@@ -8,7 +8,7 @@ import type { AdapterEvent, ProviderAdapter, TurnInput } from "./types.ts";
 // Claude Code binary, which uses the login the user made with `claude auth login`
 // (or ANTHROPIC_API_KEY if they set one).
 
-function toolResultText(content: unknown): string {
+export function toolResultText(content: unknown): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
     return content
@@ -126,6 +126,7 @@ export const claudeAdapter: ProviderAdapter = {
           ? { allowDangerouslySkipPermissions: true }
           : {}),
         ...(input.resumeSessionId ? { resume: input.resumeSessionId } : {}),
+        ...(input.resumeSessionId && input.forkSession ? { forkSession: true } : {}),
         includePartialMessages: true,
         systemPrompt: { type: "preset", preset: "claude_code" },
         settingSources: ["user", "project", "local"],

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
+import { Import, PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
 import type { Thread } from "@mugen/contracts";
 import { IconButton, Spinner } from "../design/components.tsx";
 import { folderName, initials, relativeTime } from "./format.ts";
@@ -10,6 +10,7 @@ export function Sidebar(props: {
   connected: boolean;
   onSelect: (id: string) => void;
   onNew: () => void;
+  onImport: () => void;
   onCollapse: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -38,6 +39,9 @@ export function Sidebar(props: {
           placeholder="Search"
           aria-label="Search threads"
         />
+        <IconButton label="Import from Claude Code" onClick={props.onImport}>
+          <Import size={16} />
+        </IconButton>
         <IconButton label="New thread" onClick={props.onNew}>
           <SquarePen size={16} />
         </IconButton>

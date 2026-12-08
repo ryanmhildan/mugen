@@ -55,6 +55,10 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
       return orchestrator.flowExecute(msg.threadId, msg.note);
     case "flow.leave":
       return orchestrator.flowLeave(msg.threadId);
+    case "import.list":
+      return send(ws, { t: "import.sessions", sessions: orchestrator.listImportable() });
+    case "import.claude":
+      return send(ws, { t: "thread.created", thread: orchestrator.importClaude(msg.sessionId) });
     case "providers.list":
       return send(ws, { t: "providers", providers: providers.list() });
     case "providers.refresh":

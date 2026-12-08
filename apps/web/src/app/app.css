@@ -1013,3 +1013,88 @@ button.chip[aria-expanded="true"] {
 .review-card__actions .ui-input {
   flex: 1;
 }
+
+/* Import from Claude Code */
+.import {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-width);
+  min-height: 0;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+  overflow-y: auto;
+}
+.import__head h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+.import__head p {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--text-muted);
+}
+.import__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 36px;
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.import__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.import__search input:focus-visible {
+  outline: none;
+}
+.import__count {
+  font-size: var(--text-xs);
+}
+.import__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+.import__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+}
+.import-row:hover {
+  background: var(--surface-hover);
+}
+.import-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.import-row__title,
+.import-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-row__meta {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}

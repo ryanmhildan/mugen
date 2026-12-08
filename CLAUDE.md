@@ -58,6 +58,16 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   prepends the transcript so far (`transcriptContext`, capped at 60k chars,
   keeping the first message and the most recent ones). The transcript the
   user sees keeps the plain message.
+- Import (`importer.ts`): lists `~/.claude/projects/<folder>/<id>.jsonl`
+  (or `CLAUDE_CONFIG_DIR`) by peeking at the first and last 256 KB, and
+  converts a whole file into events: typed user text (without
+  `<system-reminder>`, task notifications or meta lines; `/commands`
+  tidied), assistant text, tool calls and results. Sidechains and thinking
+  are skipped. Title: `custom-title`, else `ai-title`, else the first
+  message. The cwd is the latest one in the file, because sessions can move.
+  The thread keeps `importedFrom`; its first turn resumes with
+  `forkSession`, so Claude Code's original session file is never changed.
+  Mugen only reads these files.
 - Research → Review → Execute (`thread.flow`): the thread starts on the
   research model in plan mode, and messages are wrapped in `researchPrompt`.
   A research turn that ends ok and wrote text moves to `review`; the UI then
@@ -105,6 +115,6 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 3. ✅ Shared event model for tool calls, permission requests and diffs.
 4. ✅ Switch provider mid-thread (hand the transcript over as context), plus a
    Research → Review → Execute mode.
-5. Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.
+5. ✅ Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.
 6. Approval UI ("ask" mode via `canUseTool`), file diffs, git.
 7. Electron shell, installer, Mugen branding.

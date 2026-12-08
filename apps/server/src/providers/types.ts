@@ -8,6 +8,8 @@ export interface TurnInput {
   permissionMode: PermissionMode;
   /** Provider session to continue, if the thread already has one. */
   resumeSessionId: string | null;
+  /** Continue the resumed session as a new one, leaving the original as it was. */
+  forkSession?: boolean;
   signal: AbortSignal;
 }
 

@@ -20,6 +20,7 @@ import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials } from "./app/format.ts";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen } from "./app/Settings.tsx";
+import { ImportScreen } from "./app/ImportScreen.tsx";
 import { Badge, Button, IconButton, Input, Popover } from "./design/components.tsx";
 import { FlowPicker } from "./app/Pickers.tsx";
 import { DesignPage } from "./design/DesignPage.tsx";
@@ -63,10 +64,12 @@ function Workspace({ settings }: { settings: boolean }) {
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR) !== "closed");
   // The first message of a new thread waits here until the server creates it.
   const [pending, setPending] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const active = state.threads.find((t) => t.id === activeId) ?? null;
 
   const select = (id: string) => {
+    setImporting(false);
     setActiveId(id);
     openThread(id);
   };
@@ -156,13 +159,27 @@ function Workspace({ settings }: { settings: boolean }) {
           activeId={activeId}
           connected={state.connected}
           onSelect={select}
-          onNew={() => setActiveId(null)}
+          onNew={() => {
+            setImporting(false);
+            setActiveId(null);
+          }}
+          onImport={() => {
+            setActiveId(null);
+            setImporting(true);
+          }}
           onCollapse={toggleSidebar}
         />
       )}
       <main className="main">
         {toasts}
-        {active ? (
+        {importing ? (
+          <ImportScreen
+            sessions={state.importable}
+            send={send}
+            onOpen={select}
+            topBar={<TopBar leading={leading} title="Import from Claude Code" />}
+          />
+        ) : active ? (
           <ThreadScreen
             key={active.id}
             thread={active}

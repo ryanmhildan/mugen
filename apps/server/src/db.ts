@@ -49,6 +49,9 @@ if (!threadColumns.has("effort")) {
 if (!threadColumns.has("flow")) {
   db.exec("ALTER TABLE threads ADD COLUMN flow TEXT");
 }
+if (!threadColumns.has("imported_from")) {
+  db.exec("ALTER TABLE threads ADD COLUMN imported_from TEXT");
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
@@ -81,6 +84,7 @@ type ThreadRow = {
   permission_mode: string;
   provider_session_id: string | null;
   flow: string | null;
+  imported_from: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -97,6 +101,7 @@ const toThread = (r: ThreadRow): ThreadRecord => ({
   permissionMode: r.permission_mode as PermissionMode,
   providerSessionId: r.provider_session_id,
   flow: r.flow ? (JSON.parse(r.flow) as Flow) : null,
+  importedFrom: r.imported_from,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -118,8 +123,8 @@ export function getThread(id: string): ThreadRecord | undefined {
 export function insertThread(t: ThreadRecord): void {
   db.prepare(
     `INSERT INTO threads (id, title, provider, model, effort, cwd, permission_mode,
-       provider_session_id, flow, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       provider_session_id, flow, imported_from, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     t.id,
     t.title,
@@ -130,6 +135,7 @@ export function insertThread(t: ThreadRecord): void {
     t.permissionMode,
     t.providerSessionId,
     t.flow ? JSON.stringify(t.flow) : null,
+    t.importedFrom,
     t.createdAt,
     t.updatedAt,
   );
@@ -184,4 +190,30 @@ export function listEvents(threadId: string): StoredEvent[] {
     .prepare("SELECT seq, at, payload FROM events WHERE thread_id = ? ORDER BY seq")
     .all(threadId) as { seq: number; at: string; payload: string }[];
   return rows.map((r) => ({ seq: r.seq, at: r.at, event: JSON.parse(r.payload) }));
+}
+
+/** Adds many events at once, keeping their original times. */
+export function insertEvents(threadId: string, events: { at: string; event: ThreadEvent }[]): void {
+  const insert = db.prepare("INSERT INTO events (thread_id, seq, at, payload) VALUES (?, ?, ?, ?)");
+  db.exec("BEGIN");
+  try {
+    events.forEach((e, i) => insert.run(threadId, i + 1, e.at, JSON.stringify(e.event)));
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+/** Threads by the provider session they hold, for spotting what is already imported. */
+export function threadsBySession(): Map<string, string> {
+  const rows = db
+    .prepare("SELECT id, provider_session_id, imported_from FROM threads")
+    .all() as { id: string; provider_session_id: string | null; imported_from: string | null }[];
+  const map = new Map<string, string>();
+  for (const r of rows) {
+    if (r.provider_session_id) map.set(r.provider_session_id, r.id);
+    if (r.imported_from) map.set(r.imported_from, r.id);
+  }
+  return map;
 }

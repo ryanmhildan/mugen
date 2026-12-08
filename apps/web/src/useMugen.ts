@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { ClientMessage, ProviderInfo, ServerMessage, StoredEvent, Thread } from "@mugen/contracts";
+import type { ClaudeSessionInfo, ClientMessage, ProviderInfo, ServerMessage, StoredEvent, Thread } from "@mugen/contracts";
 
 interface State {
   connected: boolean;
@@ -12,6 +12,8 @@ interface State {
   notice: string | null;
   created: Thread | null;
   providers: ProviderInfo[];
+  /** Claude Code sessions that can be imported; null until asked for. */
+  importable: ClaudeSessionInfo[] | null;
 }
 
 type Action =
@@ -30,6 +32,7 @@ const initial: State = {
   notice: null,
   created: null,
   providers: [],
+  importable: null,
 };
 
 const sortThreads = (threads: Thread[]) =>
@@ -78,6 +81,8 @@ function reducer(state: State, action: Action): State {
       };
     case "providers":
       return { ...state, providers: msg.providers };
+    case "import.sessions":
+      return { ...state, importable: msg.sessions };
     case "notice":
       return { ...state, notice: msg.message };
     case "error":
