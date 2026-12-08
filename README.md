@@ -4,21 +4,34 @@ One desktop for your coding agents. Mugen drives the agents you are already
 signed in to (Claude Code, Antigravity and Codex) and shows them in one fast
 interface, so you can research with one model and build with another.
 
-> Stages 1–7 are done:
->
-> - Claude, Antigravity and Codex threads with streaming and resume
-> - Settings → Providers: sign-in status, updates and CLI paths
-> - Settings: dark/light/system theme, accent colors, text size, chat width,
->   send key, defaults for new threads, desktop notifications, diff style,
->   archived threads and an About page
-> - One event model for tool calls, file diffs and permissions
-> - Switch provider mid-thread: the new agent gets the conversation so far
-> - Research → Review → Execute: research with one model, approve the plan,
->   build it with another
-> - Import Claude Code sessions and continue them as a branch
-> - Ask first: approve or deny each edit and command as the agent asks
-> - Changes panel: git status, per-file diffs and commit (pushing stays with you)
-> - Desktop app (Electron) with a Windows installer
+![A thread: tool calls, an inline diff, a blocked command and a handoff from Codex to Claude](docs/screenshots/thread.png)
+
+## Features
+
+- **Three agents, one thread list.** Claude, Antigravity (Gemini) and Codex
+  threads stream live and resume where they left off.
+- **Switch provider mid-thread.** Pick another model and the new agent gets the
+  conversation so far as context.
+- **Research → Review → Execute.** One model researches in plan mode, you review
+  the plan, another model builds it.
+- **Ask first.** Approve or deny each edit and command as the agent asks for it,
+  or choose Plan only, Accept edits or Full access.
+- **Changes panel.** Git status, per-file diffs and commit. Pushing stays with
+  you.
+- **Import Claude Code sessions** from `~/.claude/projects` and continue them
+  as a branch; the original session file is never changed.
+- **Settings.** Providers (sign-in status, updates, CLI paths), dark, light or
+  system theme, accent colors, text size, send key, defaults for new threads,
+  desktop notifications, diff style and an archive.
+- **Desktop app** (Electron) with a Windows installer.
+
+| Review the plan before it is built | Pick any model and its reasoning effort |
+| --- | --- |
+| ![Research finished, the plan waits for review](docs/screenshots/review.png) | ![The model picker with Claude, Antigravity and Codex](docs/screenshots/models.png) |
+| **Git changes and diffs per file** | **Light theme** |
+| ![The Changes panel with a file diff](docs/screenshots/changes.png) | ![A Gemini thread in the light theme](docs/screenshots/light.png) |
+
+![Settings: each provider with its version, sign-in and plan](docs/screenshots/settings-providers.png)
 
 ## Requirements
 
@@ -27,7 +40,8 @@ interface, so you can research with one model and build with another.
 - Antigravity CLI 1.5.1 or newer (`agy update`), signed in with Google
 - Codex CLI (`npm i -g @openai/codex`, or the Codex app), signed in: `codex login`
 
-Mugen never sees your credentials. Each agent runs with its own official login.
+You need only the agents you want to use. Mugen never sees your credentials:
+each agent runs with its own official login.
 
 ## Run
 
@@ -61,11 +75,26 @@ Web UI (React)  ──WebSocket──  Server (Node)
 ```
 
 Every provider sits behind an adapter that turns its own protocol into one
-shared event format, so the UI and storage never depend on a specific agent.
+shared event format (messages, tool calls with paths, commands and diffs,
+permission answers), so the UI and storage never depend on a specific agent.
+When a thread switches provider, the transcript so far goes to the new agent
+as context.
+
+| Folder | What it holds |
+| --- | --- |
+| `packages/contracts` | Wire types shared by server and clients |
+| `apps/server` | Node + `ws` + `node:sqlite`: orchestrator, adapters, git, import |
+| `apps/web` | React + Vite UI and the design system (`#/design`) |
+| `apps/desktop` | Electron shell and installer |
+
+The server listens on 127.0.0.1 only and checks the WebSocket origin. Data
+lives in `~/.mugen/mugen.db` (`MUGEN_HOME` to change it).
 
 ## Trademarks
 
 Claude is a trademark of Anthropic. Antigravity and Gemini are trademarks of
-Google. Codex, ChatGPT and GPT are trademarks of OpenAI. Their logos are shown only to mark which agent is in use (icons from
+Google. Codex, ChatGPT and GPT are trademarks of OpenAI. Their logos are shown
+only to mark which agent is in use (icons from
 [LobeHub Icons](https://github.com/lobehub/lobe-icons), MIT). Mugen is an
-independent project and is not affiliated with or endorsed by any of these companies.
+independent project and is not affiliated with or endorsed by any of these
+companies.

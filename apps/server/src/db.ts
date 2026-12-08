@@ -56,6 +56,25 @@ if (!threadColumns.has("archived_at")) {
   db.exec("ALTER TABLE threads ADD COLUMN archived_at TEXT");
 }
 
+// Every provider session a thread has held. A thread forgets its session when it
+// switches provider, but that session (and the Claude Code file it wrote) still
+// belongs to the thread, so the importer must not offer it again.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS thread_sessions (
+    session_id TEXT PRIMARY KEY,
+    thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE
+  );
+  INSERT OR IGNORE INTO thread_sessions (session_id, thread_id)
+    SELECT provider_session_id, id FROM threads WHERE provider_session_id IS NOT NULL;
+  INSERT OR IGNORE INTO thread_sessions (session_id, thread_id)
+    SELECT imported_from, id FROM threads WHERE imported_from IS NOT NULL;
+`);
+
+function rememberSession(threadId: string, sessionId: string | null): void {
+  if (!sessionId) return;
+  db.prepare("INSERT OR IGNORE INTO thread_sessions (session_id, thread_id) VALUES (?, ?)").run(sessionId, threadId);
+}
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -144,6 +163,8 @@ export function insertThread(t: ThreadRecord): void {
     t.createdAt,
     t.updatedAt,
   );
+  rememberSession(t.id, t.providerSessionId);
+  rememberSession(t.id, t.importedFrom);
 }
 
 const COLUMNS = {
@@ -174,9 +195,11 @@ export function updateThread(
     new Date().toISOString(),
     id,
   );
+  if (patch.providerSessionId) rememberSession(id, patch.providerSessionId);
 }
 
 export function deleteThread(id: string): void {
+  db.prepare("DELETE FROM thread_sessions WHERE thread_id = ?").run(id);
   db.prepare("DELETE FROM events WHERE thread_id = ?").run(id);
   db.prepare("DELETE FROM threads WHERE id = ?").run(id);
 }
@@ -217,13 +240,9 @@ export function insertEvents(threadId: string, events: { at: string; event: Thre
 
 /** Threads by the provider session they hold, for spotting what is already imported. */
 export function threadsBySession(): Map<string, string> {
-  const rows = db
-    .prepare("SELECT id, provider_session_id, imported_from FROM threads")
-    .all() as { id: string; provider_session_id: string | null; imported_from: string | null }[];
-  const map = new Map<string, string>();
-  for (const r of rows) {
-    if (r.provider_session_id) map.set(r.provider_session_id, r.id);
-    if (r.imported_from) map.set(r.imported_from, r.id);
-  }
-  return map;
+  const rows = db.prepare("SELECT session_id, thread_id FROM thread_sessions").all() as {
+    session_id: string;
+    thread_id: string;
+  }[];
+  return new Map(rows.map((r) => [r.session_id, r.thread_id]));
 }

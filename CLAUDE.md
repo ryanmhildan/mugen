@@ -91,6 +91,9 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   message. The cwd is the latest one in the file, because sessions can move.
   The thread keeps `importedFrom`; its first turn resumes with
   `forkSession`, so Claude Code's original session file is never changed.
+  `thread_sessions` (db.ts) keeps every provider session a thread has held,
+  including ones it dropped when switching provider, so the import list
+  never offers a session that already belongs to a thread.
   Mugen only reads these files.
 - Research → Review → Execute (`thread.flow`): the thread starts on the
   research model in plan mode, and messages are wrapped in `researchPrompt`.
