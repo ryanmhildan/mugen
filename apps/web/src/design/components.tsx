@@ -6,7 +6,9 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { Check, Orbit, Sparkle } from "lucide-react";
+import { Check } from "lucide-react";
+import antigravityLogo from "./marks/antigravity.svg";
+import claudeLogo from "./marks/claude.svg";
 import { lineDiff } from "./diff.ts";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -230,15 +232,13 @@ export function Logo({ size = 20, label }: { size?: number; label?: string }) {
   );
 }
 
-/** Neutral marks for each provider. Not the vendors' logos. */
+/** Each provider's own logo, to show which agent a model or thread uses. */
+const PROVIDER_LOGOS = { claude: claudeLogo, antigravity: antigravityLogo } as const;
+
 export function ProviderMark({ provider, size = 14 }: { provider: "claude" | "antigravity"; size?: number }) {
   return (
     <span className="ui-provider" aria-hidden>
-      {provider === "claude" ? (
-        <Sparkle size={size} color="var(--brand-claude)" fill="var(--brand-claude)" />
-      ) : (
-        <Orbit size={size} color="var(--brand-gemini)" />
-      )}
+      <img src={PROVIDER_LOGOS[provider]} width={size} height={size} alt="" draggable={false} />
     </span>
   );
 }

@@ -57,3 +57,10 @@ Web UI (React)  ──WebSocket──  Server (Node)
 
 Every provider sits behind an adapter that turns its own protocol into one
 shared event format, so the UI and storage never depend on a specific agent.
+
+## Trademarks
+
+Claude is a trademark of Anthropic. Antigravity and Gemini are trademarks of
+Google. Their logos are shown only to mark which agent is in use (icons from
+[LobeHub Icons](https://github.com/lobehub/lobe-icons), MIT). Mugen is an
+independent project and is not affiliated with or endorsed by either company.

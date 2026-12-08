@@ -101,7 +101,7 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   - `src/design/`: the design system. `tokens.css` (colors, type, space,
     radius, motion), `base.css`, `components.css` + `components.tsx`
     (Button, IconButton, Input, Field, Switch, Segmented, Badge, Kbd, Spinner,
-    Popover, MenuItem, ProviderMark, DiffView). `diff.ts` is the line diff. Catalog page at `#/design`.
+    Popover, MenuItem, Logo, ProviderMark, DiffView). `diff.ts` is the line diff. Catalog page at `#/design`.
   - `src/app/`: workspace screens (Sidebar, Composer, Pickers, Transcript,
     Settings at `#/settings`, PermissionCard, ChangesPanel, ImportScreen;
     `providers.ts` gives provider names and on/off) and
@@ -116,7 +116,9 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 - Identity: "sumi" warm ink neutrals, a wisteria accent (dark text on it), and
   the `Logo` primitive (one unbroken loop, 無限). Keep the T3 name, logo and
   assets out of it.
-- Provider marks are neutral icons, not the vendors' logos.
+- Provider marks are the vendors' own logos (`design/marks/*.svg`, from
+  LobeHub Icons, MIT), only to show which agent is in use. They are not part
+  of Mugen's own identity and keep their own colors.
 - Don't show controls that do nothing yet (attachments, voice): add them with
   their feature.
 
