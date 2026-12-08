@@ -93,7 +93,7 @@ need at least one agent below.
 | Ubuntu, Debian | `Mugen-<version>-amd64.deb`: `sudo apt install ./Mugen-<version>-amd64.deb` |
 | Other Linux | `Mugen-<version>-x86_64.AppImage`: `chmod +x` it and run it |
 
-Linux builds come with the releases after 0.2.0. On Ubuntu 24.04 and newer,
+Linux builds start with 0.3.0. On Ubuntu 24.04 and newer,
 use the `.deb`: an AppImage can't use Chromium's sandbox there and only starts
 with `--no-sandbox`. The Windows installer and the AppImage update themselves.
 
@@ -191,6 +191,7 @@ it).
 - [x] v0.2.0 release: worktrees and auto-update
 - [x] Linux builds (AppImage, .deb) and releases built by GitHub Actions
 - [x] Image attachments for every agent
+- [x] v0.3.0 release: image attachments, first Linux builds
 - [ ] macOS builds
 - [ ] Remote access with authentication
 
