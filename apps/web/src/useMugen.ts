@@ -4,6 +4,7 @@ import type {
   ClientMessage,
   FileDiff,
   GitStatus,
+  MugenWorktree,
   ProviderInfo,
   ServerInfo,
   ServerMessage,
@@ -32,6 +33,8 @@ interface State {
   serverInfo: ServerInfo | null;
   /** Whether a folder is in a git repository, by the path the UI asked about. */
   folders: Record<string, { repo: boolean; branch: string | null }>;
+  /** Branches Mugen made for threads, for Settings → Worktrees; null until asked for. */
+  worktrees: MugenWorktree[] | null;
 }
 
 type Action =
@@ -55,6 +58,7 @@ const initial: State = {
   gitFiles: {},
   serverInfo: null,
   folders: {},
+  worktrees: null,
 };
 
 export const gitKey = (threadId: string, path: string) => `${threadId}::${path}`;
@@ -120,6 +124,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, serverInfo: msg.info };
     case "folder.info":
       return { ...state, folders: { ...state.folders, [msg.cwd]: { repo: msg.repo, branch: msg.branch } } };
+    case "worktrees":
+      return { ...state, worktrees: msg.worktrees };
     case "import.sessions":
       return { ...state, importable: msg.sessions };
     case "notice":

@@ -52,7 +52,8 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   button. Pushing stays with you.
 - **Parallel threads, one repository.** Give a thread its own git worktree and
   branch, so several agents can change the same project without overwriting
-  each other.
+  each other. Merge a thread's commits back with one button, and clean up old
+  branches in Settings.
 - **Bring your history.** Import Claude Code sessions and continue them as a
   branch. The original session is never changed.
 - **Made to be used all day.** Dark, light or system theme, accent colors, text

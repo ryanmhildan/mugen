@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, GitBranch, RefreshCw, X } from "lucide-react";
+import { ChevronRight, GitBranch, GitMerge, RefreshCw, X } from "lucide-react";
 import type { ClientMessage, FileDiff, GitStatus, StoredEvent, Thread } from "@mugen/contracts";
 import { Button, DiffView, IconButton, Input, Spinner } from "../design/components.tsx";
 import { gitKey } from "../useMugen.ts";
@@ -133,6 +133,9 @@ export function ChangesPanel(props: {
             </Button>
           </form>
           <p className="changes__hint">Commits every change in the folder (git add -A). Pushing stays with you.</p>
+          {thread.worktree && status.worktree && (
+            <MergeBox thread={thread} status={status} send={send} />
+          )}
         </>
       )}
 
@@ -150,5 +153,42 @@ export function ChangesPanel(props: {
         </>
       )}
     </aside>
+  );
+}
+
+/** For a thread in its own worktree: merge its branch into the branch it came from. */
+function MergeBox(props: { thread: Thread; status: GitStatus; send: (msg: ClientMessage) => void }) {
+  const { thread, status } = props;
+  const base = status.worktree?.base;
+  const unmerged = status.worktree?.unmerged ?? 0;
+  const dirty = status.files.length > 0;
+  const plural = unmerged === 1 ? "commit" : "commits";
+  return (
+    <div className="changes__merge">
+      <p className="changes__note">
+        {!base
+          ? "This worktree was made from a detached HEAD, so there is no branch to merge into."
+          : unmerged === 0
+            ? `${base} has every commit of ${thread.worktree!.branch}.`
+            : `${unmerged} ${plural} on ${thread.worktree!.branch} that ${base} doesn't have.`}
+      </p>
+      {base && (
+        <>
+          <Button
+            size="sm"
+            icon={<GitMerge size={14} />}
+            disabled={unmerged === 0 || dirty || thread.running}
+            onClick={() => props.send({ t: "worktree.merge", threadId: thread.id })}
+          >
+            Merge into {base}
+          </Button>
+          <p className="changes__hint">
+            {dirty
+              ? "Commit the changes above first: only commits are merged."
+              : `Merges in the repository's own folder, which needs ${base} checked out and no uncommitted changes. A merge with conflicts is undone.`}
+          </p>
+        </>
+      )}
+    </div>
   );
 }

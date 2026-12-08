@@ -80,6 +80,22 @@ function rememberSession(threadId: string, sessionId: string | null): void {
   db.prepare("INSERT OR IGNORE INTO thread_sessions (session_id, thread_id) VALUES (?, ?)").run(sessionId, threadId);
 }
 
+// Repositories Mugen made worktrees in, so Settings can list branches that
+// outlived their thread.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS worktree_repos (repo TEXT PRIMARY KEY);
+  INSERT OR IGNORE INTO worktree_repos (repo)
+    SELECT json_extract(worktree, '$.repo') FROM threads WHERE worktree IS NOT NULL;
+`);
+
+export function rememberWorktreeRepo(repo: string): void {
+  db.prepare("INSERT OR IGNORE INTO worktree_repos (repo) VALUES (?)").run(repo);
+}
+
+export function worktreeRepos(): string[] {
+  return (db.prepare("SELECT repo FROM worktree_repos").all() as { repo: string }[]).map((r) => r.repo);
+}
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,

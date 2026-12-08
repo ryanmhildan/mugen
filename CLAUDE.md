@@ -122,8 +122,14 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   says the folder is in a repo (a repo without a commit gets an error on
   create). Deleting the thread
   runs `git worktree remove` without `--force`: a worktree with uncommitted
-  changes is kept and the notice says where. The branch is always kept;
-  merging and pushing stay with the user.
+  changes is kept and the notice says where. The branch is always kept.
+  `worktree.merge` (Changes panel) merges the thread's committed work into
+  its base branch in the repository's own checkout (`merge --no-ff`), only
+  when that checkout is on the base branch and clean; conflicts are undone
+  with `merge --abort`. Mugen never pushes. Settings → Worktrees lists every
+  `mugen/*` branch in the repos of `worktree_repos` (db.ts), and removes a
+  worktree (`--force`) or deletes a branch (`-D`) only when no thread uses it,
+  after the UI confirms what would be lost.
 - `apps/desktop`: Electron shell. `scripts/build.mjs` bundles the server with
   esbuild into `out/server/index.mjs`, builds the web app into `out/web`,
   renders `out/icon.png` from the favicon (`scripts/icon.cjs`) and builds
@@ -145,7 +151,7 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     names and on/off) and `app.css` for their layout.
   - Settings at `#/settings/<section>` (`Settings.tsx` holds the nav and
     Providers; `SettingsPages.tsx` the rest): General, Appearance, Chat,
-    Diffs, Providers, Archive, About. Device preferences live in
+    Diffs, Providers, Worktrees, Archive, About. Device preferences live in
     localStorage (`prefs.ts`, key `mugen.prefs`); `useApplyPrefs` puts the
     appearance ones on `<html>` as `data-theme`, `data-accent`, `data-size`,
     `data-width`, `data-diff-colors`, `data-diff-wrap`, which `tokens.css`

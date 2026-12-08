@@ -1,12 +1,12 @@
 import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
-import { MUGEN_VERSION, type ClientMessage, type ServerMessage } from "@mugen/contracts";
-import { DATA_DIR } from "./db.ts";
+import { MUGEN_VERSION, type ClientMessage, type GitStatus, type ServerMessage, type Thread } from "@mugen/contracts";
+import { DATA_DIR, worktreeRepos } from "./db.ts";
 import { Orchestrator } from "./orchestrator.ts";
 import { ProviderRegistry } from "./providers/registry.ts";
 import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
-import { repoInfo } from "./worktree.ts";
+import { discardWorktree, listWorktrees, mergeWorktree, repoInfo, unmergedCount } from "./worktree.ts";
 
 const PORT = Number(process.env.MUGEN_PORT ?? 4870);
 // Local only for now. Remote access needs authentication first.
@@ -31,6 +31,16 @@ const broadcast = (msg: ServerMessage) => {
 const orchestrator = new Orchestrator(broadcast);
 const providers = new ProviderRegistry(broadcast);
 void providers.refresh();
+
+/** Git status of a thread's folder; for a worktree thread, also what a merge would bring. */
+async function threadGit(thread: Thread): Promise<GitStatus> {
+  const status = await gitStatus(thread.id, thread.cwd);
+  const wt = thread.worktree;
+  if (!wt || !status.repo) return status;
+  return { ...status, worktree: { base: wt.baseBranch, unmerged: await unmergedCount(wt.repo, wt.baseBranch, wt.branch) } };
+}
+
+const allWorktrees = () => listWorktrees(worktreeRepos(), orchestrator.listThreads());
 
 const fail = (ws: WebSocket) => (err: unknown) =>
   send(ws, { t: "error", message: err instanceof Error ? err.message : String(err) });
@@ -85,7 +95,7 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
       return orchestrator.answerPermission(msg.threadId, msg.requestId, msg.allow);
     case "git.status": {
       const thread = orchestrator.getThread(msg.threadId);
-      void gitStatus(thread.id, thread.cwd).then((status) => send(ws, { t: "git.status", status }), fail(ws));
+      void threadGit(thread).then((status) => send(ws, { t: "git.status", status }), fail(ws));
       return;
     }
     case "git.file": {
@@ -101,11 +111,34 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
       void gitCommit(thread.cwd, msg.message)
         .then(async (summary) => {
           send(ws, { t: "notice", message: `Committed: ${summary}` });
-          send(ws, { t: "git.status", status: await gitStatus(thread.id, thread.cwd) });
+          send(ws, { t: "git.status", status: await threadGit(thread) });
         })
         .catch(fail(ws));
       return;
     }
+    case "worktree.merge": {
+      const thread = orchestrator.getThread(msg.threadId);
+      if (!thread.worktree) return send(ws, { t: "error", message: "This thread works in its folder, not in its own worktree." });
+      if (thread.running) return send(ws, { t: "error", message: "Wait for the turn to finish before merging." });
+      void mergeWorktree(thread.worktree)
+        .then(async (summary) => {
+          send(ws, { t: "notice", message: summary });
+          send(ws, { t: "git.status", status: await threadGit(thread) });
+        })
+        .catch(fail(ws));
+      return;
+    }
+    case "worktrees.list":
+      void allWorktrees().then((worktrees) => send(ws, { t: "worktrees", worktrees }), fail(ws));
+      return;
+    case "worktree.remove":
+      void discardWorktree(msg.repo, msg.branch, msg.deleteBranch, orchestrator.listThreads())
+        .then(async (summary) => {
+          send(ws, { t: "notice", message: summary });
+          send(ws, { t: "worktrees", worktrees: await allWorktrees() });
+        })
+        .catch(fail(ws));
+      return;
     case "import.list":
       return send(ws, { t: "import.sessions", sessions: orchestrator.listImportable() });
     case "import.claude":

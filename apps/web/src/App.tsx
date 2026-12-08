@@ -158,6 +158,7 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             providers={state.providers}
             threads={state.threads}
             serverInfo={state.serverInfo}
+            worktrees={state.worktrees}
             send={send}
             onBack={() => (location.hash = "")}
             onOpenThread={(id) => {

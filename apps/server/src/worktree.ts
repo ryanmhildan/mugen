@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import type { ThreadWorktree } from "@mugen/contracts";
-import { DATA_DIR } from "./db.ts";
+import type { MugenWorktree, ThreadWorktree } from "@mugen/contracts";
+import { DATA_DIR, rememberWorktreeRepo } from "./db.ts";
 import { git } from "./git.ts";
 
 // A thread can work in its own git worktree, on its own branch, so several
@@ -33,6 +33,11 @@ export async function repoInfo(cwd: string): Promise<RepoInfo | null> {
   };
 }
 
+const output = (r: { stdout: string; stderr: string }) => (r.stderr || r.stdout).trim();
+const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+const samePath = (a: string, b: string) =>
+  process.platform === "win32" ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b);
+
 /** Where Mugen keeps the worktrees of one repository. */
 function worktreeRoot(repoTop: string): string {
   const hash = createHash("sha1").update(repoTop.toLowerCase()).digest("hex").slice(0, 8);
@@ -57,7 +62,8 @@ export async function createWorktree(cwd: string, threadId: string): Promise<{ w
   if (existsSync(path)) throw new Error(`A worktree folder already exists at ${path}.`);
 
   const added = await git(repo.top, ["worktree", "add", "-b", branch, path, "HEAD"], 120_000);
-  if (!added.ok) throw new Error(`git worktree add failed: ${(added.stderr || added.stdout).trim()}`);
+  if (!added.ok) throw new Error(`git worktree add failed: ${output(added)}`);
+  rememberWorktreeRepo(repo.top);
 
   // Where cwd sits inside the repository ("src/app/" or ""). Asked from git, as
   // a temp path can be spelled differently (short 8.3 names) from the top level.
@@ -84,4 +90,111 @@ export async function removeWorktree(worktree: ThreadWorktree): Promise<{ remove
     removed: false,
     message: `Its worktree has uncommitted changes, so it was kept at ${worktree.path} (branch ${worktree.branch}).`,
   };
+}
+
+/** Commits on `branch` that `base` (the checked-out branch when null) does not have. */
+export async function unmergedCount(repo: string, base: string | null, branch: string): Promise<number> {
+  const r = await git(repo, ["rev-list", "--count", `${base ?? "HEAD"}..${branch}`]);
+  return r.ok ? Number(r.stdout.trim()) || 0 : 0;
+}
+
+/**
+ * Merges a thread's branch into the branch its worktree was made from, in the
+ * repository's own checkout. Only committed work is merged, and only when that
+ * checkout is on the base branch and clean. A merge with conflicts is undone.
+ */
+export async function mergeWorktree(worktree: ThreadWorktree): Promise<string> {
+  const base = worktree.baseBranch;
+  if (!base) throw new Error("This worktree was made from a detached HEAD, so there is no branch to merge into.");
+  const own = await git(worktree.path, ["status", "--porcelain"]);
+  if (!own.ok) throw new Error(`git status failed: ${output(own)}`);
+  if (own.stdout.trim()) throw new Error("Commit or discard the thread's changes first: only commits are merged.");
+  const count = await unmergedCount(worktree.repo, base, worktree.branch);
+  if (count === 0) throw new Error(`Nothing to merge: ${base} already has every commit of ${worktree.branch}.`);
+
+  const head = await git(worktree.repo, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+  const current = head.ok ? head.stdout.trim() : null;
+  if (current !== base) {
+    throw new Error(`The repository has ${current ?? "a detached HEAD"} checked out. Switch it to ${base} to merge there.`);
+  }
+  const local = await git(worktree.repo, ["status", "--porcelain", "--untracked-files=no"]);
+  if (local.stdout.trim()) throw new Error(`${base} has uncommitted changes in ${worktree.repo}. Commit or stash them first.`);
+
+  const merged = await git(worktree.repo, ["merge", "--no-ff", "--no-edit", worktree.branch], 120_000);
+  if (!merged.ok) {
+    const conflicts = lines((await git(worktree.repo, ["diff", "--name-only", "--diff-filter=U"])).stdout);
+    await git(worktree.repo, ["merge", "--abort"]);
+    throw new Error(
+      conflicts.length
+        ? `Merging conflicts in ${conflicts.join(", ")}, so it was undone. Ask the agent to merge ${base} into its branch first, or merge it yourself.`
+        : `git merge failed: ${output(merged)}`,
+    );
+  }
+  return `Merged ${count} commit${count === 1 ? "" : "s"} from ${worktree.branch} into ${base}.`;
+}
+
+/** The mugen/* branches of these repositories, with their worktrees and threads. */
+export async function listWorktrees(
+  repos: string[],
+  threads: { id: string; worktree?: ThreadWorktree | null }[],
+): Promise<MugenWorktree[]> {
+  const found: MugenWorktree[] = [];
+  for (const repo of repos) {
+    if (!existsSync(repo)) continue;
+    const refs = await git(repo, ["for-each-ref", "--format=%(refname:short)", "refs/heads/mugen/"]);
+    if (!refs.ok) continue;
+    const paths = new Map<string, string>();
+    let path: string | null = null;
+    for (const line of lines((await git(repo, ["worktree", "list", "--porcelain"])).stdout)) {
+      if (line.startsWith("worktree ")) path = resolve(line.slice("worktree ".length));
+      else if (line.startsWith("branch refs/heads/") && path) paths.set(line.slice("branch refs/heads/".length), path);
+    }
+    const head = await git(repo, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+    for (const branch of lines(refs.stdout)) {
+      const at = paths.get(branch) ?? null;
+      const status = at && existsSync(at) ? await git(at, ["status", "--porcelain"]) : null;
+      const thread = threads.find((t) => t.worktree?.branch === branch && samePath(t.worktree.repo, repo));
+      found.push({
+        repo,
+        branch,
+        path: at,
+        threadId: thread?.id ?? null,
+        changes: status?.ok ? lines(status.stdout).length : 0,
+        unmerged: await unmergedCount(repo, null, branch),
+        repoBranch: head.ok ? head.stdout.trim() : null,
+      });
+    }
+  }
+  return found;
+}
+
+/**
+ * Removes a worktree whose thread is gone, uncommitted changes included, and
+ * with `deleteBranch` its branch too. Only Mugen's own branches and folders.
+ */
+export async function discardWorktree(
+  repo: string,
+  branch: string,
+  deleteBranch: boolean,
+  threads: { id: string; worktree?: ThreadWorktree | null }[],
+): Promise<string> {
+  if (!branch.startsWith("mugen/")) throw new Error("Only branches Mugen made (mugen/...) can be removed here.");
+  const entry = (await listWorktrees([repo], threads)).find((w) => w.branch === branch);
+  if (!entry) throw new Error(`Branch ${branch} was not found in ${repo}.`);
+  if (entry.threadId) throw new Error("A thread still works on this branch. Delete the thread instead.");
+  const done: string[] = [];
+  if (entry.path) {
+    if (!resolve(entry.path).toLowerCase().startsWith(resolve(DATA_DIR, "worktrees").toLowerCase())) {
+      throw new Error(`${entry.path} is not in Mugen's worktree folder, so Mugen leaves it alone.`);
+    }
+    const removed = await git(repo, ["worktree", "remove", "--force", entry.path], 60_000);
+    if (!removed.ok) throw new Error(`git worktree remove failed: ${output(removed)}`);
+    done.push("worktree removed");
+  }
+  if (deleteBranch) {
+    const deleted = await git(repo, ["branch", "-D", branch]);
+    if (!deleted.ok) throw new Error(`git branch -D failed: ${output(deleted)}`);
+    done.push("branch deleted");
+  }
+  return `${branch}: ${done.join(", ") || "nothing to do"}.`;
 }

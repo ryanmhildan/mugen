@@ -273,6 +273,24 @@ export interface GitStatus {
   ahead: number;
   behind: number;
   files: GitFile[];
+  /** For a thread in its own worktree: what merging its branch would bring. */
+  worktree?: { base: string | null; unmerged: number } | null;
+}
+
+/** A branch Mugen made for a thread, with its worktree if it still has one. */
+export interface MugenWorktree {
+  repo: string;
+  branch: string;
+  /** The worktree folder, or null when only the branch is left. */
+  path: string | null;
+  /** The thread working in it, or null after the thread was deleted. */
+  threadId: string | null;
+  /** Uncommitted files in the worktree. */
+  changes: number;
+  /** Commits on the branch that the repository's checked-out branch lacks. */
+  unmerged: number;
+  /** The branch checked out in the repository itself. */
+  repoBranch: string | null;
 }
 
 export type ClientMessage =
@@ -314,6 +332,11 @@ export type ClientMessage =
   | { t: "git.file"; threadId: string; path: string }
   /** Stage everything and commit it. */
   | { t: "git.commit"; threadId: string; message: string }
+  /** Merge a worktree thread's branch into the branch it was made from. */
+  | { t: "worktree.merge"; threadId: string }
+  | { t: "worktrees.list" }
+  /** Remove a worktree whose thread is gone; with deleteBranch, its branch too. */
+  | { t: "worktree.remove"; repo: string; branch: string; deleteBranch: boolean }
   | { t: "import.list" }
   /** Copy a Claude Code session into a new thread that resumes it. */
   | { t: "import.claude"; sessionId: string }
@@ -347,6 +370,7 @@ export type ServerMessage =
   | { t: "git.file"; threadId: string; path: string; diff: FileDiff | null; note?: string }
   | { t: "server.info"; info: ServerInfo }
   | { t: "folder.info"; cwd: string; repo: boolean; branch: string | null }
+  | { t: "worktrees"; worktrees: MugenWorktree[] }
   /** Something finished that the user should hear about. */
   | { t: "notice"; message: string }
   | { t: "error"; message: string };

@@ -5,6 +5,7 @@ import {
   Bot,
   ChevronDown,
   FileDiff,
+  GitBranch,
   Info,
   MessageSquareText,
   Palette,
@@ -12,14 +13,14 @@ import {
   Settings2,
   TriangleAlert,
 } from "lucide-react";
-import type { ClientMessage, ProviderId, ProviderInfo, ServerInfo, Thread } from "@mugen/contracts";
+import type { ClientMessage, MugenWorktree, ProviderId, ProviderInfo, ServerInfo, Thread } from "@mugen/contracts";
 import { Badge, Button, IconButton, Input, ProviderMark, Spinner, Switch } from "../design/components.tsx";
 import { relativeTime } from "./format.ts";
-import { AboutPage, AppearancePage, ArchivePage, ChatPage, DiffsPage, GeneralPage } from "./SettingsPages.tsx";
+import { AboutPage, AppearancePage, ArchivePage, ChatPage, DiffsPage, GeneralPage, WorktreesPage } from "./SettingsPages.tsx";
 
 type Send = (msg: ClientMessage) => void;
 
-export type SettingsSection = "general" | "appearance" | "chat" | "diffs" | "providers" | "archive" | "about";
+export type SettingsSection = "general" | "appearance" | "chat" | "diffs" | "providers" | "worktrees" | "archive" | "about";
 
 /** Sidebar order. A group without a heading is set apart by space alone. */
 const NAV: { heading: string | null; items: { id: SettingsSection; label: string; icon: ComponentType<{ size?: number }> }[] }[] = [
@@ -36,6 +37,7 @@ const NAV: { heading: string | null; items: { id: SettingsSection; label: string
   {
     heading: null,
     items: [
+      { id: "worktrees", label: "Worktrees", icon: GitBranch },
       { id: "archive", label: "Archive", icon: Archive },
       { id: "about", label: "About", icon: Info },
     ],
@@ -56,6 +58,7 @@ export function SettingsScreen(props: {
   providers: ProviderInfo[];
   threads: Thread[];
   serverInfo: ServerInfo | null;
+  worktrees: MugenWorktree[] | null;
   send: Send;
   onBack: () => void;
   onOpenThread: (id: string) => void;
@@ -94,6 +97,9 @@ export function SettingsScreen(props: {
         {props.section === "chat" && <ChatPage />}
         {props.section === "diffs" && <DiffsPage />}
         {props.section === "providers" && <ProvidersPanel providers={props.providers} send={props.send} />}
+        {props.section === "worktrees" && (
+          <WorktreesPage worktrees={props.worktrees} threads={props.threads} send={props.send} onOpen={props.onOpenThread} />
+        )}
         {props.section === "archive" && <ArchivePage threads={props.threads} send={props.send} onOpen={props.onOpenThread} />}
         {props.section === "about" && <AboutPage info={props.serverInfo} send={props.send} />}
       </main>

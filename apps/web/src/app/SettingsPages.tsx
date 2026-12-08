@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArchiveRestore, Bell, Copy, ExternalLink, Monitor, Moon, Sun, Trash2 } from "lucide-react";
-import type { ClientMessage, ServerInfo, Thread } from "@mugen/contracts";
+import { ArchiveRestore, Bell, Copy, ExternalLink, FolderX, Monitor, Moon, RefreshCw, Sun, Trash2 } from "lucide-react";
+import type { ClientMessage, MugenWorktree, ServerInfo, Thread } from "@mugen/contracts";
 import { Button, DiffView, Logo, Segmented, Spinner, Switch } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
-import { relativeTime, threadProject, threadTime } from "./format.ts";
+import { folderName, relativeTime, threadProject, threadTime } from "./format.ts";
 import { resetPrefs, setPrefs, usePrefs, type Accent } from "./prefs.ts";
 
 type Send = (msg: ClientMessage) => void;
@@ -282,6 +282,99 @@ export function DiffsPage() {
           />
         </div>
       </Group>
+    </SettingsPanel>
+  );
+}
+
+/* Worktrees -------------------------------------------------------------- */
+
+/** One line about a branch: its thread, its uncommitted files and what is not merged. */
+function worktreeHint(w: MugenWorktree, thread: Thread | undefined): string {
+  const parts = [thread ? `Thread: ${thread.title}` : "Thread deleted"];
+  if (!w.path) parts.push("worktree removed");
+  else if (w.changes > 0) parts.push(`${w.changes} uncommitted file${w.changes === 1 ? "" : "s"}`);
+  const into = w.repoBranch ?? "the checked-out branch";
+  parts.push(w.unmerged > 0 ? `${w.unmerged} commit${w.unmerged === 1 ? "" : "s"} not in ${into}` : `merged into ${into}`);
+  return parts.join(" · ");
+}
+
+export function WorktreesPage(props: {
+  worktrees: MugenWorktree[] | null;
+  threads: Thread[];
+  send: Send;
+  onOpen: (id: string) => void;
+}) {
+  const { send } = props;
+  useEffect(() => send({ t: "worktrees.list" }), [send, props.threads.length]);
+  const repos = new Map<string, MugenWorktree[]>();
+  for (const w of props.worktrees ?? []) repos.set(w.repo, [...(repos.get(w.repo) ?? []), w]);
+
+  const remove = (w: MugenWorktree, deleteBranch: boolean) => {
+    const lost = [
+      w.path && w.changes > 0 ? `${w.changes} uncommitted file${w.changes === 1 ? "" : "s"}` : null,
+      deleteBranch && w.unmerged > 0 ? `${w.unmerged} commit${w.unmerged === 1 ? "" : "s"} that ${w.repoBranch ?? "the checked-out branch"} doesn't have` : null,
+    ].filter(Boolean);
+    const what = deleteBranch ? `Delete branch ${w.branch}${w.path ? " and its worktree" : ""}?` : `Remove the worktree of ${w.branch}? The branch is kept.`;
+    if (lost.length === 0 || confirm(`${what} This loses ${lost.join(" and ")}, and can't be undone.`)) {
+      send({ t: "worktree.remove", repo: w.repo, branch: w.branch, deleteBranch });
+    }
+  };
+
+  return (
+    <SettingsPanel
+      title="Worktrees"
+      description="Branches Mugen made for threads with their own worktree. A thread's worktree goes when the thread is deleted, unless it has uncommitted changes; its branch stays until you delete it here."
+      actions={
+        <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} onClick={() => send({ t: "worktrees.list" })}>
+          Refresh
+        </Button>
+      }
+    >
+      {!props.worktrees ? (
+        <p className="settings-empty settings-empty--card">
+          <Spinner /> Reading branches…
+        </p>
+      ) : repos.size === 0 ? (
+        <p className="settings-empty settings-empty--card">
+          No branches yet. Start a thread with Own worktree to give it one.
+        </p>
+      ) : (
+        [...repos].map(([repo, list]) => (
+          <Group key={repo} title={folderName(repo)}>
+            {list.map((w) => {
+              const thread = props.threads.find((t) => t.id === w.threadId);
+              return (
+                <div key={w.branch} className="setting">
+                  <div className="setting__text">
+                    <span className="setting__label setting__label--mono" title={w.path ?? repo}>
+                      {w.branch}
+                    </span>
+                    <span className="setting__hint">{worktreeHint(w, thread)}</span>
+                  </div>
+                  <div className="setting__control setting__control--row">
+                    {thread ? (
+                      <Button size="sm" onClick={() => props.onOpen(thread.id)}>
+                        Open thread
+                      </Button>
+                    ) : (
+                      <>
+                        {w.path && (
+                          <Button size="sm" icon={<FolderX size={14} />} onClick={() => remove(w, false)}>
+                            Remove worktree
+                          </Button>
+                        )}
+                        <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={() => remove(w, true)}>
+                          Delete branch
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </Group>
+        ))
+      )}
     </SettingsPanel>
   );
 }

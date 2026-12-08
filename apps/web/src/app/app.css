@@ -777,6 +777,10 @@ button.chip[aria-pressed="true"] {
 .setting__label {
   font-weight: var(--weight-medium);
 }
+.setting__label--mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
 .setting__hint {
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -1370,4 +1374,14 @@ button.chip[aria-pressed="true"] {
 }
 .changes__commit .ui-input {
   flex: 1;
+}
+.changes__merge {
+  padding: var(--space-3) var(--space-3) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.changes__merge .changes__note {
+  margin: 0 0 var(--space-2);
+}
+.changes__merge .changes__hint {
+  margin: var(--space-2) 0 var(--space-3);
 }
