@@ -42,6 +42,16 @@ mac:
   icon: out/icon.png
   category: public.app-category.developer-tools
 linux:
-  target: AppImage
+  # The AppImage updates itself. The .deb sets up Chromium's sandbox helper,
+  # which an AppImage can't do on Ubuntu 24.04 and newer.
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
   icon: out/icon.png
   category: Development
+  executableName: mugen
+  synopsis: One desktop for your coding agents.
+  maintainer: ryanmhildan <ryanmhildan@users.noreply.github.com>
+  artifactName: Mugen-${version}-${arch}.${ext}

@@ -1,0 +1,109 @@
+name: Release
+
+# Pushing a tag such as v0.3.0 builds the Windows installer and the Linux
+# AppImage and .deb, then opens a draft GitHub release with them, the files the
+# updater reads (latest.yml, latest-linux.yml) and their SHA-256. The notes come
+# from docs/releases/<tag>.md. Publishing the draft is left to a person.
+# Run it by hand (Actions → Release → Run workflow) to build without a release.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in apps/desktop/package.json"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build the installers
+        shell: bash
+        run: |
+          # The icon is rendered by Electron, which needs a display on Linux.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a npm run dist -w @mugen/desktop
+          else
+            npm run dist -w @mugen/desktop
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/latest*.yml
+
+  release:
+    name: Draft the release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::Write $notes before tagging"
+            exit 1
+          fi
+          {
+            cat "$notes"
+            echo
+            echo "## Checksums"
+            echo
+            echo '```'
+            (cd dist && sha256sum Mugen* | awk '{ print toupper($1) "  " $2 }')
+            echo '```'
+          } > notes.md
+          ls -la dist
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --draft --verify-tag \
+            --title "Mugen ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md

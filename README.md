@@ -114,7 +114,7 @@ Open http://localhost:5180, pick a project folder and start a thread.
 
 ```powershell
 npm run desktop       # build and open the Electron app
-npm run dist          # Windows installer in apps/desktop/release
+npm run dist          # installer for this OS in apps/desktop/release
 ```
 
 The desktop app runs the same server in the background and uses the Claude

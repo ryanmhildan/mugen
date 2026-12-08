@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 export interface RunResult {
   ok: boolean;
@@ -53,7 +53,9 @@ export function versionAtLeast(version: string, min: string): boolean {
 export function installCandidates(name: string, extraDirs: string[] = []): string[] {
   const exe = process.platform === "win32" ? `${name}.exe` : name;
   const home = process.env.HOME ?? process.env.USERPROFILE ?? "";
-  const dirs = [...extraDirs, join(home, ".local", "bin")];
+  // An app opened from a Linux or macOS menu often has a shorter PATH than a shell.
+  const unix = process.platform === "win32" ? [] : [join(home, ".npm-global", "bin"), "/usr/local/bin", "/opt/homebrew/bin"];
+  const dirs = [...extraDirs, join(home, ".local", "bin"), ...unix];
   return [...dirs.map((d) => join(d, exe)).filter((p) => existsSync(p)), name];
 }
 
@@ -63,7 +65,12 @@ export function installCandidates(name: string, extraDirs: string[] = []): strin
  */
 export function openTerminal(bin: string, args: string[]): void {
   if (process.platform !== "win32") {
-    throw new Error(`Open a terminal and run: ${[bin, ...args].join(" ")}`);
+    const launch = terminalLaunch(process.platform, [bin, ...args], onPath);
+    if (!launch) throw new Error(`Open a terminal and run: ${[bin, ...args].join(" ")}`);
+    const child = spawn(launch.cmd, launch.args, { detached: true, stdio: "ignore", env: childEnv() });
+    child.on("error", () => {});
+    child.unref();
+    return;
   }
   const command = [`"${bin}"`, ...args].join(" ");
   const child = spawn("cmd.exe", ["/d", "/s", "/c", `start "Mugen" cmd /k "${command}"`], {
@@ -73,4 +80,40 @@ export function openTerminal(bin: string, args: string[]): void {
     env: childEnv(),
   });
   child.unref();
+}
+
+/** Whether a program is on PATH. */
+function onPath(name: string): boolean {
+  return (process.env.PATH ?? "").split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
+}
+
+/** A shell word in single quotes. */
+const quoteSh = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+
+/**
+ * How to open a terminal window running `command` on macOS or Linux, or null
+ * when no known terminal is installed.
+ */
+export function terminalLaunch(
+  platform: NodeJS.Platform,
+  command: string[],
+  has: (name: string) => boolean,
+): { cmd: string; args: string[] } | null {
+  if (platform === "darwin") {
+    // An AppleScript string: backslashes and double quotes are escaped.
+    const line = command.map(quoteSh).join(" ").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    return {
+      cmd: "osascript",
+      args: ["-e", `tell application "Terminal" to do script "${line}"`, "-e", 'tell application "Terminal" to activate'],
+    };
+  }
+  const terminals: [string, string[]][] = [
+    ["x-terminal-emulator", ["-e"]],
+    ["gnome-terminal", ["--"]],
+    ["konsole", ["-e"]],
+    ["xfce4-terminal", ["-x"]],
+    ["xterm", ["-e"]],
+  ];
+  const found = terminals.find(([name]) => has(name));
+  return found ? { cmd: found[0], args: [...found[1], ...command] } : null;
 }

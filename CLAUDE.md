@@ -198,18 +198,30 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   `db.ts` too). Tests must never open the user's own `~/.mugen`.
 - `git.test.ts` makes a temp repo with its own user config, so it runs on CI.
 - `.github/workflows/ci.yml`: typecheck, test and web build on Windows and
-  Ubuntu (Electron's binary download is skipped there).
+  Ubuntu (Electron's binary download is skipped there). `release.yml` builds
+  the installers (see Releases).
 
 ## Releases
 
 - Version in every `package.json` and `MUGEN_VERSION` (contracts).
-- `npm run dist` builds `apps/desktop/release/Mugen-Setup-<version>.exe`
-  (unsigned). Release notes live in `docs/releases/v<version>.md`, with the
-  installer's SHA-256. The GitHub release is made by the user, and must
-  carry `Mugen-Setup-<version>.exe`, its `.blockmap` and `latest.yml` from
-  `apps/desktop/release`: the updater of every installed copy reads
-  `latest.yml` from the newest release. v0.1.0 has no updater, so its users
-  download v0.2.0 by hand once.
+- `npm run dist` builds the installer for the current OS in
+  `apps/desktop/release` (unsigned): `Mugen-Setup-<version>.exe` on Windows,
+  `Mugen-<version>-x86_64.AppImage` and `Mugen-<version>-amd64.deb` on Linux.
+- To release: bump the version, write `docs/releases/v<version>.md` (no
+  checksum section), commit, push, then push the tag `v<version>`.
+  `.github/workflows/release.yml` checks that the tag matches the version,
+  runs typecheck and tests, builds on Windows and Ubuntu (`xvfb-run` for the
+  icon) and opens a draft release with the installers, `.blockmap`,
+  `latest.yml`, `latest-linux.yml` and a generated Checksums section. The
+  user reviews and publishes the draft. Run the workflow by hand to build
+  without a release (artifacts only). The updater of every installed copy
+  reads `latest*.yml` from the newest published release. v0.1.0 has no
+  updater, so its users download v0.2.0 by hand once.
+- Linux: the AppImage updates itself; on Ubuntu 24.04 and newer an AppImage
+  can't use Chromium's sandbox, so the `.deb` is the one to recommend there.
+  Sign in opens the first terminal found (`x-terminal-emulator`,
+  `gnome-terminal`, `konsole`, `xfce4-terminal`, `xterm`; Terminal on macOS,
+  `terminalLaunch` in `cli.ts`).
 - `.gitattributes` keeps text files LF everywhere.
 
 ## Rules
