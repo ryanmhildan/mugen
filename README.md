@@ -21,7 +21,7 @@
 
 </div>
 
-![Mugen on start: recent threads, and a new thread ready for a project folder](docs/screenshots/thread.png)
+![Mugen on start: recent threads, and a new thread ready for a project folder](docs/screenshots/start.png)
 
 Mugen runs the coding agents on your machine and gives them one fast
 interface. Research a change with Gemini, review the plan, then let Claude or
