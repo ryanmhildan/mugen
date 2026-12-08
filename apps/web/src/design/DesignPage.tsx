@@ -166,8 +166,9 @@ export function DesignPage() {
 
       <Section title="Snowfall">
         <div className="ds-snow">
-          <Snowfall />
-          <Logo size={40} label="Mugen" />
+          <div className="ds-snow__bar composer-shell">
+            <Snowfall pile className="composer-snow" />
+          </div>
         </div>
       </Section>
 

@@ -113,10 +113,15 @@
 .ds-snow {
   position: relative;
   display: grid;
-  place-items: center;
-  height: 160px;
+  place-items: end center;
+  height: 180px;
+  padding: var(--space-4);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--bg-panel);
+}
+.ds-snow__bar {
+  width: 100%;
+  height: 56px;
 }

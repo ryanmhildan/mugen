@@ -4,7 +4,7 @@ import { IMAGE_TYPES, type Effort, type PermissionMode, type ProviderId } from "
 import type { DraftImages } from "./draftImages.ts";
 import { splitPath, type MentionSource } from "./mention.ts";
 import { useMentions } from "./useMentions.ts";
-import { IconButton } from "../design/components.tsx";
+import { IconButton, Snowfall } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
 import { isSendKey, usePrefs } from "./prefs.ts";
 
@@ -38,12 +38,14 @@ export function Composer(props: {
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [dropping, setDropping] = useState(false);
-  const { sendKey } = usePrefs();
+  const { sendKey, style, snowfall } = usePrefs();
   const attach = props.attach;
   const hasImages = (attach?.images.length ?? 0) > 0;
   const canSubmit = (props.canSubmit ?? true) && (props.draft.trim().length > 0 || hasImages) && !props.running;
   const mention = useMentions(props.mentions, props.draft, props.onDraft, area);
   const listId = useId();
+  // Winter: snow falls onto the chat bar, unless a card above it needs the room.
+  const snowing = style === "winter" && snowfall === "on" && !props.above && !mention.open;
 
   const files = (list: DataTransfer | null) => Array.from(list?.files ?? []);
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -113,6 +115,7 @@ export function Composer(props: {
         </div>
       )}
       <div className="composer-shell">
+      {snowing && <Snowfall pile className="composer-snow" />}
       {props.context && <div className="composer-context">{props.context}</div>}
       <div
         className="composer"

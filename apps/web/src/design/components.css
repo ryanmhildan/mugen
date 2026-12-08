@@ -285,6 +285,7 @@ a.ui-icon-btn {
   position: absolute;
   z-index: 50;
   min-width: 220px;
+  max-width: calc(100vw - var(--space-8));
   padding: var(--space-1);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);

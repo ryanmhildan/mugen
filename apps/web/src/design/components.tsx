@@ -281,11 +281,12 @@ export function DiffView(props: { path: string; oldText: string | null; newText:
 }
 
 /**
- * Snow falling behind the content of its container (position it relative).
- * The flakes take their color from --snow. Draws nothing when the system asks
- * for reduced motion, and stops while the window is hidden.
+ * Snow falling in its own box (place it with a class). With `pile`, flakes
+ * that reach the bottom stay there and build a drift along it, which slowly
+ * settles so it never grows past a few pixels. Colors come from --snow and
+ * --snow-pile. Draws nothing when the system asks for reduced motion.
  */
-export function Snowfall({ density = 1 }: { density?: number }) {
+export function Snowfall({ density = 1, pile = false, className }: { density?: number; pile?: boolean; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -294,22 +295,36 @@ export function Snowfall({ density = 1 }: { density?: number }) {
     if (!el || !ctx || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     type Flake = { x: number; y: number; r: number; speed: number; sway: number; phase: number };
+    const COLUMN = 2;
+    const MAX_PILE = 12;
     let flakes: Flake[] = [];
+    let drift = new Float32Array(0);
     let width = 0;
     let height = 0;
-    let color = "";
+    let flakeColor = "";
+    let pileColor = "";
+    let pileEdge = "";
+
+    const readColors = () => {
+      const style = getComputedStyle(el);
+      flakeColor = style.getPropertyValue("--snow").trim() || "white";
+      pileColor = style.getPropertyValue("--snow-pile").trim() || "white";
+      pileEdge = style.getPropertyValue("--snow-pile-edge").trim() || "transparent";
+    };
     const make = (anywhere: boolean): Flake => {
-      const r = 0.6 + Math.random() ** 2 * 1.9;
+      const r = 0.6 + Math.random() ** 2 * 1.8;
       return {
         x: Math.random() * width,
         y: anywhere ? Math.random() * height : -4,
         r,
         // Bigger flakes are nearer, so they fall faster.
-        speed: 12 + r * 14 + Math.random() * 10,
-        sway: 6 + Math.random() * 14,
+        speed: 14 + r * 12 + Math.random() * 10,
+        sway: 4 + Math.random() * 10,
         phase: Math.random() * Math.PI * 2,
       };
     };
+    // The drift thins out toward the rounded ends of what it lies on.
+    const taper = (x: number) => Math.min(1, x / 28, (width - x) / 28);
     const resize = () => {
       const ratio = window.devicePixelRatio || 1;
       width = el.clientWidth;
@@ -317,18 +332,34 @@ export function Snowfall({ density = 1 }: { density?: number }) {
       el.width = Math.round(width * ratio);
       el.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      color = getComputedStyle(el).getPropertyValue("--snow").trim() || "white";
-      const count = Math.min(220, Math.round(((width * height) / 9000) * density));
+      readColors();
+      const count = Math.min(220, Math.round(((width * height) / 3500) * density));
       flakes = Array.from({ length: count }, () => make(true));
+      const old = drift;
+      drift = new Float32Array(Math.ceil(width / COLUMN) + 1);
+      for (let i = 0; i < drift.length; i++) {
+        // A light cover to start with, so the drift is there from the first frame.
+        const start = MAX_PILE * (0.62 + 0.22 * Math.sin(i * 0.21) * Math.sin(i * 0.047));
+        drift[i] = old[i] ?? start * Math.max(0, taper(i * COLUMN));
+      }
     };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     // The theme can change while it snows.
-    const themes = new MutationObserver(() => {
-      color = getComputedStyle(el).getPropertyValue("--snow").trim() || "white";
-    });
-    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const themes = new MutationObserver(readColors);
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-style"] });
+
+    const land = (x: number, r: number) => {
+      const center = Math.round(x / COLUMN);
+      for (let d = -4; d <= 4; d++) {
+        const i = center + d;
+        if (i < 0 || i >= drift.length) continue;
+        const room = MAX_PILE * Math.max(0, taper(i * COLUMN));
+        drift[i] = Math.min(room, drift[i]! + r * 0.8 * Math.exp(-(d * d) / 6));
+      }
+    };
+    const groundAt = (x: number) => height - (pile ? (drift[Math.round(x / COLUMN)] ?? 0) : -8);
 
     let frame = 0;
     let last = performance.now();
@@ -337,17 +368,45 @@ export function Snowfall({ density = 1 }: { density?: number }) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = color;
+
+      ctx.fillStyle = flakeColor;
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i]!;
         f.y += f.speed * dt;
         f.phase += dt * 0.8;
-        const x = f.x + Math.sin(f.phase) * f.sway;
-        if (f.y - f.r > height) flakes[i] = make(false);
-        ctx.globalAlpha = 0.35 + f.r / 4;
+        const x = Math.min(width, Math.max(0, f.x + Math.sin(f.phase) * f.sway));
+        if (f.y + f.r >= groundAt(x)) {
+          if (pile) land(x, f.r);
+          flakes[i] = make(false);
+          continue;
+        }
+        // Fade in at the top, so flakes don't pop out of an edge.
+        ctx.globalAlpha = Math.min(1, f.y / 24) * (0.35 + f.r / 4);
         ctx.beginPath();
         ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      if (pile && drift.length > 1) {
+        // Settle: the drift smooths out and slowly sinks, so it stays a drift.
+        const next = new Float32Array(drift.length);
+        for (let i = 0; i < drift.length; i++) {
+          const left = drift[i - 1] ?? drift[i]!;
+          const right = drift[i + 1] ?? drift[i]!;
+          next[i] = Math.max(0, drift[i]! * 0.96 + (left + right) * 0.02 - dt * 0.06);
+        }
+        drift = next;
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        for (let i = 0; i < drift.length; i++) ctx.lineTo(i * COLUMN, height - drift[i]!);
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fillStyle = pileColor;
+        ctx.fill();
+        ctx.strokeStyle = pileEdge;
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
       frame = requestAnimationFrame(draw);
     };
@@ -357,7 +416,7 @@ export function Snowfall({ density = 1 }: { density?: number }) {
       observer.disconnect();
       themes.disconnect();
     };
-  }, [density]);
+  }, [density, pile]);
 
-  return <canvas ref={canvas} className="ui-snowfall" aria-hidden />;
+  return <canvas ref={canvas} className={className ? `ui-snowfall ${className}` : "ui-snowfall"} aria-hidden />;
 }

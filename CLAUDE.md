@@ -209,10 +209,12 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   (provider brand colors are tokens too).
 - Reuse a primitive from `design/components.tsx` before writing a new one; add
   new primitives there and show them on the `#/design` page.
-- Identity: "night" neutrals (near-black without a tint), a snow-white accent
-  (dark text on it; ink in the light theme), and the `Logo` primitive (one
-  unbroken loop, 無限, in moonlit silver). Wisteria and the other accents stay
-  a choice in Settings → Appearance; saved wisteria moved to snow once
+- Identity: near-black neutrals without a tint and the `Logo` primitive (one
+  unbroken loop, 無限). Two styles (`prefs.style`, `data-style` on `<html>`):
+  Winter (default: snow-white accent with dark text, ink in the light theme;
+  silver mark; snow and frost on the chat bar) and Night (the same black with
+  the wisteria accent and mark). Picking a style sets its accent; the accent
+  swatches can still override it. Saved wisteria moved to snow once
   (`mugen.palette` in localStorage). Keep the T3 name, logo and assets out of
   it, and other products' logos too.
 - Layout: the sidebar sits on the window background, the main screen is a
@@ -220,9 +222,12 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   chips (folder, flow, worktree, branch) on top and the message box below:
   attach and model on the left, access and send on the right. The new-thread
   screen shows the mark and a question in the middle and the composer at the
-  bottom. `Snowfall` (a canvas, `--snow`) falls behind the main panel: off,
-  on the new-thread screen, or everywhere (lighter behind a transcript), and
-  never when the system asks for reduced motion.
+  bottom. In Winter, `Snowfall` (a canvas) falls in a strip above the
+  composer and, with `pile`, lands on its top edge as a drift that settles
+  (`--snow`, `--snow-pile`); the bar gets frost (`--frost*` gradients and ice
+  streaks). Snow is a switch in Appearance, hides while a card or the
+  @-menu sits above the composer, and never runs when the system asks for
+  reduced motion. Model and flow pickers open to the right of their trigger.
 - Provider marks are the vendors' own logos (`design/marks/*.svg`, from
   LobeHub Icons, MIT), only to show which agent is in use. They are not part
   of Mugen's own identity and keep their own colors.

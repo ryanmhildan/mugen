@@ -64,7 +64,7 @@ export function ModelPicker(props: {
       open={open}
       onClose={() => setOpen(false)}
       side="top"
-      align="end"
+      align="start"
       width={520}
       trigger={
         <button
@@ -268,7 +268,7 @@ export function FlowPicker(props: {
       open={open}
       onClose={() => setOpen(false)}
       side="top"
-      align="end"
+      align="start"
       width={540}
       trigger={
         <button

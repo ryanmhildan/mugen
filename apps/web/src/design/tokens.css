@@ -49,8 +49,16 @@
   /* The mark: moonlit silver */
   --mark-from: #e6e6e6;
   --mark-to: #6e6e6e;
-  /* Falling snow (Settings → Appearance) */
-  --snow: rgb(255 255 255 / 0.55);
+  /* Winter style: snow onto the chat bar, frost on it */
+  --snow: rgb(255 255 255 / 0.6);
+  --snow-pile: rgb(240 245 252 / 0.95);
+  --snow-pile-edge: rgb(255 255 255 / 0.35);
+  --snow-height: 120px;
+  --frost: rgb(185 212 255 / 0.24);
+  --frost-soft: rgb(185 212 255 / 0.08);
+  --frost-edge: rgb(205 225 255 / 0.28);
+  --frost-glow: rgb(150 195 255 / 0.1);
+  --frost-line: rgb(225 238 255 / 0.16);
 
   --success: #5cc08a;
   --success-soft: rgb(92 192 138 / 0.15);
@@ -177,7 +185,14 @@
   --accent-strong: color-mix(in oklab, var(--accent) 50%, black);
   --mark-from: #8a8a8a;
   --mark-to: #2a2a2a;
-  --snow: rgb(120 140 170 / 0.45);
+  --snow: rgb(120 145 180 / 0.55);
+  --snow-pile: rgb(250 252 255 / 1);
+  --snow-pile-edge: rgb(140 165 205 / 0.55);
+  --frost: rgb(110 150 215 / 0.12);
+  --frost-soft: rgb(110 150 215 / 0.05);
+  --frost-edge: rgb(120 160 220 / 0.35);
+  --frost-glow: rgb(110 150 215 / 0.1);
+  --frost-line: rgb(110 150 215 / 0.1);
 
   --success: #2f8f5b;
   --success-soft: rgb(47 143 91 / 0.12);
@@ -196,6 +211,12 @@
   --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.12), 0 0 0 1px var(--border);
   --shadow-composer: 0 8px 24px rgb(0 0 0 / 0.08);
 }
+/* Night style: the same black, with the wisteria mark of Mugen's first look. */
+:root[data-style="night"] {
+  --mark-from: #c7bcff;
+  --mark-to: #7e67f0;
+}
+
 /* Snow on paper: the accent turns to ink. */
 :root[data-theme="light"][data-accent="snow"] {
   --accent: #141414;

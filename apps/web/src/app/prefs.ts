@@ -7,11 +7,13 @@ import { DEFAULT_EFFORT, DEFAULT_MODEL, findModel, type Effort, type PermissionM
 
 export type Theme = "dark" | "light" | "system";
 export type Accent = "snow" | "wisteria" | "ocean" | "jade" | "amber" | "rose";
-export type Snowfall = "off" | "new" | "everywhere";
+/** Winter: snow accent, falling snow and frost on the chat bar. Night: the same black with wisteria. */
+export type Style = "winter" | "night";
 export type TextSize = "small" | "default" | "large";
 
 export interface Prefs {
   theme: Theme;
+  style: Style;
   accent: Accent;
   textSize: TextSize;
   chatWidth: "normal" | "wide";
@@ -25,12 +27,13 @@ export interface Prefs {
   defaultAccess: PermissionMode;
   diffWrap: boolean;
   diffColors: "green-red" | "blue-orange";
-  /** Falling snow: off, on the new-thread screen only, or behind threads too. */
-  snowfall: Snowfall;
+  /** Snow falling onto the chat bar, in the winter style. */
+  snowfall: "on" | "off";
 }
 
 export const DEFAULT_PREFS: Prefs = {
   theme: "dark",
+  style: "winter",
   accent: "snow",
   textSize: "default",
   chatWidth: "normal",
@@ -44,7 +47,7 @@ export const DEFAULT_PREFS: Prefs = {
   defaultAccess: "acceptEdits",
   diffWrap: false,
   diffColors: "green-red",
-  snowfall: "everywhere",
+  snowfall: "on",
 };
 
 const KEY = "mugen.prefs";
@@ -62,6 +65,8 @@ function read(): Prefs {
     }
     // A model that no longer exists falls back to the default.
     if (!findModel(prefs.defaultModel)) prefs.defaultModel = DEFAULT_MODEL;
+    // Snowfall used to be off, the new-thread screen or everywhere.
+    if (prefs.snowfall !== "off") prefs.snowfall = "on";
     return prefs;
   } catch {
     return DEFAULT_PREFS;
@@ -105,6 +110,7 @@ export function useApplyPrefs(): void {
     };
     apply();
     root.dataset.accent = prefs.accent;
+    root.dataset.style = prefs.style;
     root.dataset.size = prefs.textSize;
     root.dataset.width = prefs.chatWidth;
     root.dataset.diffColors = prefs.diffColors;

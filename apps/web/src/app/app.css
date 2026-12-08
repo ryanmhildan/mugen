@@ -1555,3 +1555,37 @@ button.chip[aria-pressed="true"] {
 a.sidebar-action--link {
   text-decoration: none;
 }
+
+/* Winter: snow falls onto the chat bar and lies on its top edge; frost on the bar */
+.composer-shell {
+  position: relative;
+}
+.composer-snow {
+  inset: auto 0 calc(100% - 3px) 0;
+  z-index: 2;
+  height: var(--snow-height);
+}
+:root[data-style="winter"] .composer-shell {
+  border-color: var(--frost-edge);
+  background-image:
+    radial-gradient(70% 120% at 100% 100%, var(--frost) 0%, transparent 60%),
+    radial-gradient(50% 90% at 0% 0%, var(--frost-soft) 0%, transparent 70%);
+  box-shadow: var(--shadow-composer), 0 0 28px var(--frost-glow), inset 0 1px 0 var(--frost-edge);
+}
+:root[data-style="winter"] .composer {
+  position: relative;
+  border-color: var(--frost-edge);
+}
+/* Ice streaks in the corners of the message box */
+:root[data-style="winter"] .composer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(115deg, var(--frost-line) 0 1px, transparent 1px 6px);
+  -webkit-mask-image: radial-gradient(40% 90% at 100% 100%, black 0%, transparent 100%),
+    radial-gradient(25% 70% at 0% 0%, black 0%, transparent 100%);
+  mask-image: radial-gradient(40% 90% at 100% 100%, black 0%, transparent 100%),
+    radial-gradient(25% 70% at 0% 0%, black 0%, transparent 100%);
+  pointer-events: none;
+}

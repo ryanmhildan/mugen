@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArchiveRestore, Bell, Copy, Download, ExternalLink, FolderX, Monitor, Moon, RefreshCw, Sun, Trash2 } from "lucide-react";
+import { ArchiveRestore, Bell, Copy, Download, ExternalLink, FolderX, Monitor, Moon, RefreshCw, Snowflake, Sun, Trash2 } from "lucide-react";
 import type { ClientMessage, MugenWorktree, ServerInfo, Thread } from "@mugen/contracts";
 import { Button, DiffView, Logo, Segmented, Spinner, Switch } from "../design/components.tsx";
 import { AccessPicker, ModelPicker } from "./Pickers.tsx";
@@ -175,6 +175,22 @@ export function AppearancePage() {
             ]}
           />
         </Setting>
+        <Setting label="Style" hint="Winter: white accent, snow on the chat bar and frost. Night: the same black with wisteria.">
+          <Segmented
+            label="Style"
+            value={prefs.style}
+            onChange={(style) => setPrefs({ style, accent: style === "winter" ? "snow" : "wisteria" })}
+            options={[
+              { value: "winter", label: "Winter", icon: <Snowflake size={14} /> },
+              { value: "night", label: "Night", icon: <Moon size={14} /> },
+            ]}
+          />
+        </Setting>
+        {prefs.style === "winter" && (
+          <Setting label="Snowfall" hint="Snow falling onto the chat bar. Off when your system asks for less motion.">
+            <Switch label="Snowfall" checked={prefs.snowfall === "on"} onChange={(on) => setPrefs({ snowfall: on ? "on" : "off" })} />
+          </Setting>
+        )}
         <Setting label="Accent" hint="Buttons, selection and focus.">
           <div className="swatches" role="radiogroup" aria-label="Accent">
             {ACCENTS.map((a) => (
@@ -200,18 +216,6 @@ export function AppearancePage() {
               { value: "small", label: "Small" },
               { value: "default", label: "Default" },
               { value: "large", label: "Large" },
-            ]}
-          />
-        </Setting>
-        <Setting label="Snowfall" hint="Snow falling in the main panel. Off when your system asks for less motion.">
-          <Segmented
-            label="Snowfall"
-            value={prefs.snowfall}
-            onChange={(snowfall) => setPrefs({ snowfall })}
-            options={[
-              { value: "off", label: "Off" },
-              { value: "new", label: "New thread" },
-              { value: "everywhere", label: "Everywhere" },
             ]}
           />
         </Setting>

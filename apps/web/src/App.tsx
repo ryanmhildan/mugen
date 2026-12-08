@@ -29,7 +29,7 @@ import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Set
 import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
 import { useNotifications } from "./app/notify.ts";
 import { ImportScreen } from "./app/ImportScreen.tsx";
-import { Badge, Button, IconButton, Input, Logo, MenuItem, MenuLabel, MenuSeparator, Popover, Snowfall } from "./design/components.tsx";
+import { Badge, Button, IconButton, Input, Logo, MenuItem, MenuLabel, MenuSeparator, Popover } from "./design/components.tsx";
 import { FlowPicker } from "./app/Pickers.tsx";
 import { DesignPage } from "./design/DesignPage.tsx";
 
@@ -70,7 +70,6 @@ type Send = ReturnType<typeof useMugen>["send"];
 
 function Workspace({ settings }: { settings: SettingsSection | null }) {
   const { state, send, chooseFolder, openThread, clearError, clearNotice, clearCreated } = useMugen();
-  const { snowfall } = usePrefs();
   // Asked again after a reconnect, since a message sent while offline is dropped.
   const askFolder = useCallback(
     (cwd: string) => {
@@ -206,10 +205,6 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
         />
       )}
       <main className="main">
-        {(snowfall === "everywhere" || (snowfall === "new" && !importing && !active)) && (
-          // Lighter behind a transcript, where it shouldn't get in the way of reading.
-          <Snowfall density={active || importing ? 0.4 : 1} />
-        )}
         {toasts}
         {importing ? (
           <ImportScreen
