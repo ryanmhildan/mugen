@@ -172,6 +172,7 @@ it).
 - [x] v0.1.0 release with a Windows installer
 - [x] A git worktree and branch per thread
 - [x] Auto-update from GitHub Releases
+- [x] v0.2.0 release: worktrees and auto-update
 - [ ] macOS and Linux builds
 - [ ] Remote access with authentication
 

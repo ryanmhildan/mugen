@@ -2,7 +2,7 @@
 // Clients only ever see these shapes, never a provider's native messages.
 
 /** Shown in Settings → About. Keep in step with package.json. */
-export const MUGEN_VERSION = "0.1.0";
+export const MUGEN_VERSION = "0.2.0";
 
 export type ProviderId = "claude" | "antigravity" | "codex";
 
