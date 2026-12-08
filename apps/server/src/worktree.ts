@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import type { MugenWorktree, ThreadWorktree } from "@mugen/contracts";
 import { DATA_DIR, rememberWorktreeRepo } from "./db.ts";
 import { git } from "./git.ts";
@@ -192,7 +192,8 @@ export async function discardWorktree(
   if (entry.threadId) throw new Error("A thread still works on this branch. Delete the thread instead.");
   const done: string[] = [];
   if (entry.path) {
-    if (!resolve(entry.path).toLowerCase().startsWith(resolve(DATA_DIR, "worktrees").toLowerCase())) {
+    const inside = relative(realPath(join(DATA_DIR, "worktrees")), realPath(entry.path));
+    if (!inside || inside.startsWith("..") || isAbsolute(inside)) {
       throw new Error(`${entry.path} is not in Mugen's worktree folder, so Mugen leaves it alone.`);
     }
     const removed = await git(repo, ["worktree", "remove", "--force", entry.path], 60_000);

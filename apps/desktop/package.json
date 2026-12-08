@@ -6,6 +6,7 @@
   "license": "MIT",
   "description": "One desktop for your coding agents.",
   "author": "ryanmhildan",
+  "homepage": "https://github.com/ryanmhildan/mugen",
   "main": "out/main.cjs",
   "scripts": {
     "build": "node scripts/build.mjs",
