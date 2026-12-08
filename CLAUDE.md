@@ -163,11 +163,21 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 
 - `node:test` with `tsx`, no extra test framework. Tests need no agent, no
   network and no sign-in: they cover pure mapping code and use temp folders.
-- `importer.ts` and `db.ts` read `CLAUDE_CONFIG_DIR` / `MUGEN_HOME` when they
-  load, so their tests set the variable first and then `await import(...)`.
+- `test/setup.ts` (loaded with `--import` before every test file) points
+  `MUGEN_HOME` and `CLAUDE_CONFIG_DIR` at fresh temp folders, because
+  `db.ts` and `importer.ts` read them when they load (`codex.ts` loads
+  `db.ts` too). Tests must never open the user's own `~/.mugen`.
 - `git.test.ts` makes a temp repo with its own user config, so it runs on CI.
 - `.github/workflows/ci.yml`: typecheck, test and web build on Windows and
   Ubuntu (Electron's binary download is skipped there).
+
+## Releases
+
+- Version in every `package.json` and `MUGEN_VERSION` (contracts).
+- `npm run dist` builds `apps/desktop/release/Mugen-Setup-<version>.exe`
+  (unsigned). Release notes live in `docs/releases/v<version>.md`, with the
+  installer's SHA-256. The GitHub release is made by the user.
+- `.gitattributes` keeps text files LF everywhere.
 
 ## Rules
 

@@ -1,13 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { listClaudeSessions, readClaudeSession, userText } from "../src/importer.ts";
 
-// The importer reads CLAUDE_CONFIG_DIR when it loads, so set it first.
-const config = mkdtempSync(join(tmpdir(), "mugen-claude-"));
-process.env.CLAUDE_CONFIG_DIR = config;
-const { listClaudeSessions, readClaudeSession, userText } = await import("../src/importer.ts");
+// test/setup.ts points CLAUDE_CONFIG_DIR at an empty temp folder.
+const config = process.env.CLAUDE_CONFIG_DIR!;
 
 const ID = "11111111-2222-4333-8444-555555555555";
 const OTHER = "99999999-2222-4333-8444-555555555555";

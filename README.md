@@ -7,6 +7,7 @@
 **One desktop for your coding agents.**
 
 [Features](#what-you-get) ·
+[Download](https://github.com/ryanmhildan/mugen/releases/latest) ·
 [Install](#install) ·
 [How it works](#how-it-works) ·
 [Roadmap](#roadmap)
@@ -68,8 +69,10 @@ token or a password.
 
 ## Install
 
-Mugen is built from source for now. You need [Node.js 24](https://nodejs.org)
-or newer and at least one agent below.
+Download the Windows installer from
+[Releases](https://github.com/ryanmhildan/mugen/releases/latest), or build
+from source with [Node.js 24](https://nodejs.org) or newer. Either way you
+need at least one agent below.
 
 ### Set up an agent
 
@@ -155,7 +158,7 @@ it).
 - [x] Ask first approvals, Changes panel, commit
 - [x] Electron app, Windows installer, settings
 - [x] Tests and CI on Windows and Linux
-- [ ] Release builds on GitHub
+- [x] v0.1.0 release with a Windows installer
 - [ ] macOS and Linux builds, auto-update
 - [ ] Remote access with authentication
 

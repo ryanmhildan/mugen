@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import * as db from "../src/db.ts";
 
-// db.ts opens MUGEN_HOME when it loads, so point it at an empty folder first.
-process.env.MUGEN_HOME = mkdtempSync(join(tmpdir(), "mugen-db-"));
-const db = await import("../src/db.ts");
+// test/setup.ts points MUGEN_HOME at an empty temp folder.
+test("tests never open the user's own database", () => {
+  assert.ok(db.DATA_DIR.startsWith(tmpdir()), db.DATA_DIR);
+});
 
 const now = new Date().toISOString();
 const thread = (id: string, extra: Partial<Parameters<typeof db.insertThread>[0]> = {}) =>
