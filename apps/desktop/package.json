@@ -3,6 +3,7 @@
   "productName": "Mugen",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "One desktop for your coding agents.",
   "author": "ryanmhildan",
   "main": "out/main.cjs",

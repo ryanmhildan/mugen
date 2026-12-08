@@ -2,6 +2,7 @@
   "name": "@mugen/server",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "node --watch --disable-warning=ExperimentalWarning --import tsx src/index.ts",

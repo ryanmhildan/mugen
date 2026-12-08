@@ -15,6 +15,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![Electron](https://img.shields.io/badge/Electron-45-47848f)
 ![Platform](https://img.shields.io/badge/platform-Windows-a593ff)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 </div>
 
@@ -151,6 +152,11 @@ it).
 
 無限 (*mugen*) means "without limit" in Japanese. The logo is one unbroken
 loop: one interface, any agent.
+
+## License
+
+Mugen's source code is licensed under the [MIT License](LICENSE). The license
+covers the code only, not the Mugen name and logo or the agents' logos.
 
 ## Trademarks
 
