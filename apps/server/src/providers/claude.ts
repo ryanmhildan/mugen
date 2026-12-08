@@ -127,6 +127,26 @@ export const claudeAdapter: ProviderAdapter = {
           : {}),
         ...(input.resumeSessionId ? { resume: input.resumeSessionId } : {}),
         ...(input.resumeSessionId && input.forkSession ? { forkSession: true } : {}),
+        // "Ask first": Claude Code asks through this callback instead of refusing.
+        ...(input.permissionMode === "default"
+          ? {
+              canUseTool: async (name: string, toolInput: Record<string, unknown>, opts: { toolUseID: string; title?: string; description?: string; decisionReason?: string }) => {
+                const shape = describeClaudeTool(name, toolInput);
+                const allow = await input.askPermission({
+                  toolId: opts.toolUseID,
+                  title: opts.title ?? shape.title,
+                  ...(opts.description ?? opts.decisionReason ? { detail: opts.description ?? opts.decisionReason } : {}),
+                  tool: shape.tool,
+                  ...(shape.command ? { command: shape.command } : {}),
+                  ...(shape.paths ? { paths: shape.paths } : {}),
+                  ...(shape.diffs ? { diffs: shape.diffs } : {}),
+                });
+                return allow
+                  ? { behavior: "allow" as const, updatedInput: toolInput }
+                  : { behavior: "deny" as const, message: "The user declined this action." };
+              },
+            }
+          : {}),
         includePartialMessages: true,
         systemPrompt: { type: "preset", preset: "claude_code" },
         settingSources: ["user", "project", "local"],

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ClipboardCheck, Folder, Info, PanelLeft, Route, Trash2, X } from "lucide-react";
+import { ClipboardCheck, Folder, GitCompare, Info, PanelLeft, Route, Trash2, X } from "lucide-react";
 import {
   DEFAULT_EFFORT,
   DEFAULT_FLOW,
@@ -8,7 +8,9 @@ import {
   MODELS,
   findModel,
   type Effort,
+  type FileDiff,
   type FlowSetup,
+  type GitStatus,
   type PermissionMode,
   type StoredEvent,
   type Thread,
@@ -17,7 +19,9 @@ import { useMugen } from "./useMugen.ts";
 import { Sidebar } from "./app/Sidebar.tsx";
 import { Composer } from "./app/Composer.tsx";
 import { Transcript } from "./app/Transcript.tsx";
-import { folderName, initials } from "./app/format.ts";
+import { folderName, initials, relativePaths } from "./app/format.ts";
+import { PermissionCard } from "./app/PermissionCard.tsx";
+import { ChangesPanel } from "./app/ChangesPanel.tsx";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen } from "./app/Settings.tsx";
 import { ImportScreen } from "./app/ImportScreen.tsx";
@@ -188,6 +192,8 @@ function Workspace({ settings }: { settings: boolean }) {
             send={send}
             connected={state.connected}
             leading={leading}
+            git={state.git[active.id]}
+            gitFiles={state.gitFiles}
           />
         ) : (
           <NewThreadScreen
@@ -402,9 +408,18 @@ function ThreadScreen(props: {
   send: Send;
   connected: boolean;
   leading: ReactNode;
+  git: GitStatus | undefined;
+  gitFiles: Record<string, { diff: FileDiff | null; note?: string }>;
 }) {
   const { thread, send } = props;
   const [draft, setDraft] = useState("");
+  const [changesOpen, setChangesOpen] = useState(false);
+  const changed = props.git?.repo ? props.git.files.length : null;
+
+  // Keep the change count current: on open and whenever a turn ends.
+  useEffect(() => {
+    if (!thread.running) send({ t: "git.status", threadId: thread.id });
+  }, [thread.id, thread.running, send]);
   const flow = thread.flow;
   const reviewing = flow?.stage === "review" && !thread.running;
   const last = props.events?.at(-1)?.event;
@@ -420,6 +435,18 @@ function ThreadScreen(props: {
         actions={
           <>
           {flow && flow.stage !== "done" && <FlowBadge stage={flow.stage} />}
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={changesOpen}
+            icon={<GitCompare size={14} />}
+            onClick={() => {
+              if (!changesOpen) send({ t: "git.status", threadId: thread.id });
+              setChangesOpen(!changesOpen);
+            }}
+          >
+            Changes{changed ? ` · ${changed}` : ""}
+          </Button>
           <IconButton
             label="Delete thread"
             onClick={() => {
@@ -434,6 +461,16 @@ function ThreadScreen(props: {
         }
       />
       <Transcript events={props.events} live={props.live} running={thread.running} cwd={thread.cwd} />
+      {changesOpen && (
+        <ChangesPanel
+          thread={thread}
+          events={props.events}
+          status={props.git}
+          files={props.gitFiles}
+          send={send}
+          onClose={() => setChangesOpen(false)}
+        />
+      )}
       <Composer
         draft={draft}
         onDraft={setDraft}
@@ -450,7 +487,9 @@ function ThreadScreen(props: {
         onEffort={(effort) => send({ t: "thread.update", threadId: thread.id, effort })}
         threadProvider={thread.provider}
         above={
-          reviewing && flow ? (
+          thread.waiting.length > 0 ? (
+            <PermissionCard thread={thread} send={send} relative={(t) => relativePaths(t, thread.cwd)} />
+          ) : reviewing && flow ? (
             <ReviewCard thread={thread} send={send} />
           ) : noPlan ? (
             <NoPlanCard thread={thread} send={send} />

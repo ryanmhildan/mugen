@@ -31,3 +31,12 @@ export function toolSummary(input: unknown): string {
 export function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}\n… (${text.length - max} more characters)` : text;
 }
+
+/** Paths inside the project are shown relative to it. */
+export function relativePaths(text: string, cwd: string): string {
+  const parts = cwd.split(/[\\/]+/).filter(Boolean);
+  if (parts.length === 0) return text;
+  // Either slash style, any case (Windows paths).
+  const pattern = parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]");
+  return text.replace(new RegExp(`/?${pattern}[\\\\/]?`, "gi"), "");
+}

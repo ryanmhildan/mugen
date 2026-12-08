@@ -57,10 +57,11 @@ export function effortFor(modelId: string, effort: Effort): Effort {
 }
 
 // "ask" (approve each tool in the UI) arrives in a later stage.
-export type PermissionMode = "plan" | "acceptEdits" | "bypassPermissions";
+export type PermissionMode = "plan" | "default" | "acceptEdits" | "bypassPermissions";
 
 export const PERMISSION_MODES: { id: PermissionMode; label: string }[] = [
   { id: "plan", label: "Plan only" },
+  { id: "default", label: "Ask first" },
   { id: "acceptEdits", label: "Accept edits" },
   { id: "bypassPermissions", label: "Full access" },
 ];
@@ -123,6 +124,20 @@ export const DEFAULT_FLOW: FlowSetup = {
   execute: { model: "claude-opus-5-5", effort: "high", permissionMode: "acceptEdits" },
 };
 
+/** An agent waiting for the user to allow or deny an action ("Ask first"). */
+export interface PermissionRequest {
+  id: string;
+  toolId?: string;
+  title: string;
+  /** Why it asks, or what allowing it grants. */
+  detail?: string;
+  tool: ToolKind;
+  command?: string;
+  paths?: string[];
+  diffs?: FileDiff[];
+  askedAt: string;
+}
+
 export interface Thread {
   id: string;
   title: string;
@@ -137,6 +152,8 @@ export interface Thread {
   flow: Flow | null;
   /** The Claude Code session this thread was imported from. */
   importedFrom: string | null;
+  /** Requests waiting for the user's answer. Empty unless access is "Ask first". */
+  waiting: PermissionRequest[];
   running: boolean;
   createdAt: string;
   updatedAt: string;
@@ -219,6 +236,23 @@ export interface ClaudeSessionInfo {
   threadId: string | null;
 }
 
+/** One changed file in a thread's folder, from `git status`. */
+export interface GitFile {
+  path: string;
+  /** Porcelain XY code, e.g. " M", "A ", "??". */
+  code: string;
+}
+
+export interface GitStatus {
+  threadId: string;
+  /** False when the folder is not in a git repository. */
+  repo: boolean;
+  branch: string | null;
+  ahead: number;
+  behind: number;
+  files: GitFile[];
+}
+
 export type ClientMessage =
   | { t: "threads.list" }
   | {
@@ -246,6 +280,12 @@ export type ClientMessage =
   | { t: "flow.execute"; threadId: string; note?: string }
   /** Leave the flow and keep chatting with the current model. */
   | { t: "flow.leave"; threadId: string }
+  | { t: "permission.answer"; threadId: string; requestId: string; allow: boolean }
+  | { t: "git.status"; threadId: string }
+  /** The change in one file: last commit against the working copy. */
+  | { t: "git.file"; threadId: string; path: string }
+  /** Stage everything and commit it. */
+  | { t: "git.commit"; threadId: string; message: string }
   | { t: "import.list" }
   /** Copy a Claude Code session into a new thread that resumes it. */
   | { t: "import.claude"; sessionId: string }
@@ -266,6 +306,8 @@ export type ServerMessage =
   | { t: "delta"; threadId: string; text: string }
   | { t: "providers"; providers: ProviderInfo[] }
   | { t: "import.sessions"; sessions: ClaudeSessionInfo[] }
+  | { t: "git.status"; status: GitStatus }
+  | { t: "git.file"; threadId: string; path: string; diff: FileDiff | null; note?: string }
   /** Something finished that the user should hear about. */
   | { t: "notice"; message: string }
   | { t: "error"; message: string };

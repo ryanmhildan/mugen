@@ -45,8 +45,10 @@ function modelId(model: string, effort: TurnInput["effort"]): string {
 }
 
 /** Mugen access level → Antigravity mode, and the answer to its permission requests. */
-const MODES: Record<PermissionMode, { mode: string; allow: boolean }> = {
+const MODES: Record<PermissionMode, { mode: string; allow: boolean | "ask" }> = {
   plan: { mode: "plan", allow: false },
+  // agy's default mode asks before edits and commands; Mugen passes the question on.
+  default: { mode: "default", allow: "ask" },
   // "auto" approves edits and safe commands itself and asks before
   // irreversible actions, which Mugen refuses: the same contract as Claude's acceptEdits.
   acceptEdits: { mode: "auto", allow: false },
@@ -177,8 +179,28 @@ export const antigravityAdapter: ProviderAdapter = {
       if (method !== "session/request_permission") throw new Error(`Not supported: ${method}`);
       const options: PermissionOption[] = params?.options ?? [];
       const pick = (kinds: string[]) => options.find((o) => kinds.includes(o.kind));
-      const choice = policy.allow ? pick(["allow_once", "allow_always"]) : pick(["reject_once", "reject_always"]);
       const call = params?.toolCall ? describeAcpTool(params.toolCall) : undefined;
+      if (policy.allow === "ask") {
+        // Show the call before the question, as it arrives first in Claude too.
+        if (call && !seenTools.has(call.toolId)) {
+          seenTools.add(call.toolId);
+          flushText();
+          push({ type: "event", event: call });
+        }
+        const allow = await input.askPermission({
+          ...(call ? { toolId: call.toolId } : {}),
+          title: call?.title ?? "Permission request",
+          tool: call?.tool ?? "other",
+          ...(call?.command ? { command: call.command } : {}),
+          ...(call?.paths ? { paths: call.paths } : {}),
+          ...(call?.diffs ? { diffs: call.diffs } : {}),
+        });
+        const answer = allow ? pick(["allow_once", "allow_always"]) : pick(["reject_once", "reject_always"]);
+        return answer
+          ? { outcome: { outcome: "selected", optionId: answer.optionId } }
+          : { outcome: { outcome: "cancelled" } };
+      }
+      const choice = policy.allow ? pick(["allow_once", "allow_always"]) : pick(["reject_once", "reject_always"]);
       push({
         type: "event",
         event: {

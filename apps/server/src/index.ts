@@ -4,6 +4,7 @@ import type { ClientMessage, ServerMessage } from "@mugen/contracts";
 import { DATA_DIR } from "./db.ts";
 import { Orchestrator } from "./orchestrator.ts";
 import { ProviderRegistry } from "./providers/registry.ts";
+import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 
 const PORT = Number(process.env.MUGEN_PORT ?? 4870);
 // Local only for now. Remote access needs authentication first.
@@ -55,6 +56,31 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
       return orchestrator.flowExecute(msg.threadId, msg.note);
     case "flow.leave":
       return orchestrator.flowLeave(msg.threadId);
+    case "permission.answer":
+      return orchestrator.answerPermission(msg.threadId, msg.requestId, msg.allow);
+    case "git.status": {
+      const thread = orchestrator.getThread(msg.threadId);
+      void gitStatus(thread.id, thread.cwd).then((status) => send(ws, { t: "git.status", status }), fail(ws));
+      return;
+    }
+    case "git.file": {
+      const thread = orchestrator.getThread(msg.threadId);
+      void gitFileDiff(thread.cwd, msg.path).then(
+        (r) => send(ws, { t: "git.file", threadId: thread.id, path: msg.path, ...r }),
+        fail(ws),
+      );
+      return;
+    }
+    case "git.commit": {
+      const thread = orchestrator.getThread(msg.threadId);
+      void gitCommit(thread.cwd, msg.message)
+        .then(async (summary) => {
+          send(ws, { t: "notice", message: `Committed: ${summary}` });
+          send(ws, { t: "git.status", status: await gitStatus(thread.id, thread.cwd) });
+        })
+        .catch(fail(ws));
+      return;
+    }
     case "import.list":
       return send(ws, { t: "import.sessions", sessions: orchestrator.listImportable() });
     case "import.claude":

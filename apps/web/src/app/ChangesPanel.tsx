@@ -1,0 +1,154 @@
+import { useMemo, useState } from "react";
+import { ChevronRight, GitBranch, RefreshCw, X } from "lucide-react";
+import type { ClientMessage, FileDiff, GitStatus, StoredEvent, Thread } from "@mugen/contracts";
+import { Button, DiffView, IconButton, Input, Spinner } from "../design/components.tsx";
+import { gitKey } from "../useMugen.ts";
+import { relativePaths } from "./format.ts";
+
+const CODE_LABELS: Record<string, string> = { M: "Modified", A: "Added", D: "Deleted", R: "Renamed", "?": "New", U: "Conflict" };
+
+/** One letter for a porcelain XY code: the working copy wins over the index. */
+function codeLetter(code: string): string {
+  if (code === "??") return "?";
+  const c = code[1] !== " " ? code[1] : code[0];
+  return c in CODE_LABELS ? c : "M";
+}
+
+/** The edits agents made in this thread, by file, from the transcript. */
+function threadEdits(events: StoredEvent[] | undefined): Map<string, FileDiff[]> {
+  const results = new Map<string, FileDiff[] | undefined>();
+  for (const e of events ?? []) if (e.event.kind === "tool_result") results.set(e.event.toolId, e.event.diffs);
+  const byFile = new Map<string, FileDiff[]>();
+  for (const e of events ?? []) {
+    if (e.event.kind !== "tool_call") continue;
+    const result = results.get(e.event.toolId);
+    for (const d of result ?? e.event.diffs ?? []) byFile.set(d.path, [...(byFile.get(d.path) ?? []), d]);
+  }
+  return byFile;
+}
+
+/** Changed files in the thread's folder, their diffs, and a commit box. */
+export function ChangesPanel(props: {
+  thread: Thread;
+  events: StoredEvent[] | undefined;
+  status: GitStatus | undefined;
+  files: Record<string, { diff: FileDiff | null; note?: string }>;
+  send: (msg: ClientMessage) => void;
+  onClose: () => void;
+}) {
+  const { thread, status, send } = props;
+  const [open, setOpen] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const relative = (t: string) => relativePaths(t, thread.cwd);
+
+  const edits = useMemo(() => threadEdits(props.events), [props.events]);
+
+  const toggle = (path: string) => {
+    if (open === path) return setOpen(null);
+    setOpen(path);
+    send({ t: "git.file", threadId: thread.id, path });
+  };
+
+  return (
+    <aside className="changes" aria-label="Changes">
+      <header className="changes__head">
+        <GitBranch size={15} />
+        <span className="changes__branch">
+          {status?.repo ? (status.branch ?? "detached") : "Changes"}
+          {status?.ahead ? <span className="changes__sync"> ↑{status.ahead}</span> : null}
+          {status?.behind ? <span className="changes__sync"> ↓{status.behind}</span> : null}
+        </span>
+        <span className="spacer" />
+        <IconButton label="Refresh" size="sm" onClick={() => send({ t: "git.status", threadId: thread.id })}>
+          <RefreshCw size={14} />
+        </IconButton>
+        <IconButton label="Close changes" size="sm" onClick={props.onClose}>
+          <X size={14} />
+        </IconButton>
+      </header>
+
+      {!status && (
+        <p className="changes__note">
+          <Spinner /> Reading git status…
+        </p>
+      )}
+
+      {status?.repo && (
+        <>
+          {status.files.length === 0 ? (
+            <p className="changes__note">No uncommitted changes.</p>
+          ) : (
+            <ul className="changes__list">
+              {status.files.map((f) => {
+                const letter = codeLetter(f.code);
+                const file = props.files[gitKey(thread.id, f.path)];
+                return (
+                  <li key={f.path}>
+                    <button
+                      type="button"
+                      className="changes__file"
+                      aria-expanded={open === f.path}
+                      onClick={() => toggle(f.path)}
+                      title={CODE_LABELS[letter]}
+                    >
+                      <ChevronRight size={13} className="tool__chevron" />
+                      <span className={`changes__code changes__code--${letter === "?" ? "new" : letter}`}>{letter}</span>
+                      <span className="changes__path">{f.path}</span>
+                    </button>
+                    {open === f.path && (
+                      <div className="changes__diff">
+                        {!file && <Spinner />}
+                        {file?.note && <p className="changes__note">{file.note}</p>}
+                        {file?.diff && (
+                          <DiffView path={file.diff.path} oldText={file.diff.oldText} newText={file.diff.newText} />
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <form
+            className="changes__commit"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send({ t: "git.commit", threadId: thread.id, message });
+              setMessage("");
+            }}
+          >
+            <Input
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Commit message"
+              aria-label="Commit message"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              variant="primary"
+              disabled={!message.trim() || status.files.length === 0 || thread.running}
+            >
+              Commit all
+            </Button>
+          </form>
+          <p className="changes__hint">Commits every change in the folder (git add -A). Pushing stays with you.</p>
+        </>
+      )}
+
+      {status && !status.repo && (
+        <>
+          <p className="changes__note">This folder is not a git repository. These are the edits agents made in this thread.</p>
+          {edits.size === 0 && <p className="changes__note">No edits yet.</p>}
+          {[...edits].map(([path, diffs]) => (
+            <div key={path} className="changes__diff">
+              {diffs.map((d, i) => (
+                <DiffView key={i} path={relative(d.path)} oldText={d.oldText} newText={d.newText} maxLines={120} />
+              ))}
+            </div>
+          ))}
+        </>
+      )}
+    </aside>
+  );
+}

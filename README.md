@@ -4,7 +4,7 @@ One desktop for your coding agents. Mugen drives the agents you are already
 signed in to (Claude Code and Antigravity) and shows them in one fast
 interface, so you can research with one model and build with another.
 
-> Work in progress. Stages 1–5 of 7 are done:
+> Work in progress. Stages 1–6 of 7 are done:
 >
 > - Claude and Antigravity threads with streaming and resume
 > - Settings → Providers: sign-in status, updates and CLI paths
@@ -13,6 +13,8 @@ interface, so you can research with one model and build with another.
 > - Research → Review → Execute: research with one model, approve the plan,
 >   build it with another
 > - Import Claude Code sessions and continue them as a branch
+> - Ask first: approve or deny each edit and command as the agent asks
+> - Changes panel: git status, per-file diffs and commit (pushing stays with you)
 
 ## Requirements
 

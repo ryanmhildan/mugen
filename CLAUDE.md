@@ -74,13 +74,24 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   shows the review card. `flow.execute` switches to the execute model with its
   access level and sends `executePrompt(note)`; after that turn the flow is
   `done`. A message sent during review goes back to research.
+- Ask first (access `default`): adapters call `input.askPermission`, which the
+  orchestrator turns into a `PermissionRequest` on `thread.waiting`; the UI
+  answers with `permission.answer`. Claude asks through `canUseTool`; agy runs
+  in its `default` mode and forwards `session/request_permission`. Every
+  answer is stored once as a `permission` event.
+- Git (`git.ts`): runs the user's own `git` in the thread's folder. Status is
+  porcelain v1 (`-z --branch`); a file diff is `HEAD:<path>` against the disk
+  (300 KB cap, binary check, path must stay inside the folder); commit is
+  `add -A` + `commit`. Mugen never pushes. In a folder without git, the
+  Changes panel lists the edits agents made in the thread.
 - `apps/web`: React + Vite. `useMugen.ts` holds the WebSocket and state.
   - `src/design/`: the design system. `tokens.css` (colors, type, space,
     radius, motion), `base.css`, `components.css` + `components.tsx`
     (Button, IconButton, Input, Field, Switch, Segmented, Badge, Kbd, Spinner,
     Popover, MenuItem, ProviderMark, DiffView). `diff.ts` is the line diff. Catalog page at `#/design`.
   - `src/app/`: workspace screens (Sidebar, Composer, Pickers, Transcript,
-    Settings at `#/settings`; `providers.ts` gives provider names and on/off) and
+    Settings at `#/settings`, PermissionCard, ChangesPanel, ImportScreen;
+    `providers.ts` gives provider names and on/off) and
     `app.css` for their layout.
 
 ## Design rules
@@ -116,5 +127,5 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 4. ✅ Switch provider mid-thread (hand the transcript over as context), plus a
    Research → Review → Execute mode.
 5. ✅ Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.
-6. Approval UI ("ask" mode via `canUseTool`), file diffs, git.
+6. ✅ Approval UI ("ask" mode via `canUseTool`), file diffs, git.
 7. Electron shell, installer, Mugen branding.

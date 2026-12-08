@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { findModel, type FileDiff, type StoredEvent, type ThreadEvent, type ToolKind } from "@mugen/contracts";
 import { Badge, DiffView, ProviderMark, Spinner } from "../design/components.tsx";
-import { toolSummary, truncate } from "./format.ts";
+import { relativePaths as relative, toolSummary, truncate } from "./format.ts";
 
 type ToolCall = Extract<ThreadEvent, { kind: "tool_call" }>;
 type ToolResult = Extract<ThreadEvent, { kind: "tool_result" }>;
@@ -33,15 +33,6 @@ const ICONS: Record<ToolKind, typeof Wrench> = {
   agent: Bot,
   other: Wrench,
 };
-
-/** Paths inside the project are shown relative to it. */
-function relative(text: string, cwd: string): string {
-  const parts = cwd.split(/[\\/]+/).filter(Boolean);
-  if (parts.length === 0) return text;
-  // Either slash style, any case (Windows paths).
-  const pattern = parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]");
-  return text.replace(new RegExp(`/?${pattern}[\\\\/]?`, "gi"), "");
-}
 
 export function Transcript(props: {
   events: StoredEvent[] | undefined;

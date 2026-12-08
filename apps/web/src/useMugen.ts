@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { ClaudeSessionInfo, ClientMessage, ProviderInfo, ServerMessage, StoredEvent, Thread } from "@mugen/contracts";
+import type { ClaudeSessionInfo, ClientMessage, FileDiff, GitStatus, ProviderInfo, ServerMessage, StoredEvent, Thread } from "@mugen/contracts";
 
 interface State {
   connected: boolean;
@@ -14,6 +14,10 @@ interface State {
   providers: ProviderInfo[];
   /** Claude Code sessions that can be imported; null until asked for. */
   importable: ClaudeSessionInfo[] | null;
+  /** Git status per thread, when asked for. */
+  git: Record<string, GitStatus>;
+  /** File diffs by gitKey(threadId, path). */
+  gitFiles: Record<string, { diff: FileDiff | null; note?: string }>;
 }
 
 type Action =
@@ -33,7 +37,11 @@ const initial: State = {
   created: null,
   providers: [],
   importable: null,
+  git: {},
+  gitFiles: {},
 };
+
+export const gitKey = (threadId: string, path: string) => `${threadId}::${path}`;
 
 const sortThreads = (threads: Thread[]) =>
   [...threads].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -81,6 +89,17 @@ function reducer(state: State, action: Action): State {
       };
     case "providers":
       return { ...state, providers: msg.providers };
+    case "git.status": {
+      // A new status makes the file diffs of that thread stale.
+      const prefix = gitKey(msg.status.threadId, "");
+      const gitFiles = Object.fromEntries(Object.entries(state.gitFiles).filter(([k]) => !k.startsWith(prefix)));
+      return { ...state, git: { ...state.git, [msg.status.threadId]: msg.status }, gitFiles };
+    }
+    case "git.file":
+      return {
+        ...state,
+        gitFiles: { ...state.gitFiles, [gitKey(msg.threadId, msg.path)]: { diff: msg.diff, note: msg.note } },
+      };
     case "import.sessions":
       return { ...state, importable: msg.sessions };
     case "notice":

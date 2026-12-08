@@ -1,4 +1,7 @@
-import type { Effort, PermissionMode, ThreadEvent } from "@mugen/contracts";
+import type { Effort, PermissionMode, PermissionRequest, ThreadEvent } from "@mugen/contracts";
+
+/** What an adapter asks the user; the orchestrator adds the id and time. */
+export type PermissionAsk = Omit<PermissionRequest, "id" | "askedAt">;
 
 export interface TurnInput {
   text: string;
@@ -11,6 +14,11 @@ export interface TurnInput {
   /** Continue the resumed session as a new one, leaving the original as it was. */
   forkSession?: boolean;
   signal: AbortSignal;
+  /**
+   * For "Ask first": waits for the user's answer. True allows the action.
+   * The orchestrator records the answer as a permission event.
+   */
+  askPermission: (ask: PermissionAsk) => Promise<boolean>;
 }
 
 /** What an adapter reports while a turn runs. The orchestrator persists and broadcasts it. */

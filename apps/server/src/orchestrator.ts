@@ -4,6 +4,7 @@ import {
   findModel,
   type Effort,
   type FlowSetup,
+  type PermissionRequest,
   type PermissionMode,
   type ProviderId,
   type ServerMessage,
@@ -16,7 +17,7 @@ import { executePrompt, researchPrompt, transcriptContext, withContext } from ".
 import { antigravityAdapter } from "./providers/antigravity.ts";
 import { claudeAdapter } from "./providers/claude.ts";
 import { getProviderSettings } from "./providers/settings.ts";
-import type { ProviderAdapter } from "./providers/types.ts";
+import type { PermissionAsk, ProviderAdapter } from "./providers/types.ts";
 
 const adapters: Record<ProviderId, ProviderAdapter> = {
   claude: claudeAdapter,
@@ -39,11 +40,17 @@ type Broadcast = (msg: ServerMessage) => void;
 
 export class Orchestrator {
   private running = new Map<string, AbortController>();
+  /** Questions waiting for the user, per thread. */
+  private waiting = new Map<string, Map<string, { request: PermissionRequest; answer: (allow: boolean) => void }>>();
 
   constructor(private broadcast: Broadcast) {}
 
   private withState(t: db.ThreadRecord): Thread {
-    return { ...t, running: this.running.has(t.id) };
+    return {
+      ...t,
+      running: this.running.has(t.id),
+      waiting: [...(this.waiting.get(t.id)?.values() ?? [])].map((w) => w.request),
+    };
   }
 
   listThreads(): Thread[] {
@@ -194,6 +201,39 @@ export class Orchestrator {
     this.running.get(id)?.abort();
   }
 
+  /** Puts an agent's question to the user and waits for the answer. */
+  private ask(threadId: string, ask: PermissionAsk, signal: AbortSignal): Promise<boolean> {
+    if (signal.aborted) return Promise.resolve(false);
+    const request: PermissionRequest = { ...ask, id: randomUUID(), askedAt: new Date().toISOString() };
+    return new Promise<boolean>((resolve) => {
+      const list = this.waiting.get(threadId) ?? new Map<string, { request: PermissionRequest; answer: (allow: boolean) => void }>();
+      this.waiting.set(threadId, list);
+      const done = (allow: boolean, reason: string) => {
+        if (!list.delete(request.id)) return;
+        signal.removeEventListener("abort", onAbort);
+        this.record(threadId, {
+          kind: "permission",
+          ...(request.toolId ? { toolId: request.toolId } : {}),
+          title: request.title,
+          outcome: allow ? "allowed" : "denied",
+          reason,
+        });
+        this.broadcast({ t: "thread", thread: this.getThread(threadId) });
+        resolve(allow);
+      };
+      const onAbort = () => done(false, "Stopped before an answer");
+      signal.addEventListener("abort", onAbort, { once: true });
+      list.set(request.id, { request, answer: (allow) => done(allow, allow ? "You allowed it" : "You declined it") });
+      this.broadcast({ t: "thread", thread: this.getThread(threadId) });
+    });
+  }
+
+  answerPermission(threadId: string, requestId: string, allow: boolean): void {
+    const pending = this.waiting.get(threadId)?.get(requestId);
+    if (!pending) throw new Error("That request was already answered.");
+    pending.answer(allow);
+  }
+
   private record(threadId: string, event: StoredEvent["event"]): void {
     this.broadcast({ t: "event", threadId, event: db.appendEvent(threadId, event) });
   }
@@ -244,6 +284,11 @@ export class Orchestrator {
     let ok = false;
     // A research step only goes to review when it wrote something to review.
     let wrote = false;
+    const answered = new Set<string>();
+    const ask = (a: PermissionAsk) => {
+      if (a.toolId) answered.add(a.toolId);
+      return this.ask(thread.id, a, controller.signal);
+    };
     try {
       for await (const ev of adapter.runTurn({
         text: prompt,
@@ -255,6 +300,7 @@ export class Orchestrator {
         // An imported session is still Claude Code's own: branch off it.
         forkSession: thread.importedFrom !== null && thread.providerSessionId === thread.importedFrom,
         signal: controller.signal,
+        askPermission: ask,
       })) {
         if (ev.type === "session") {
           if (ev.sessionId !== thread.providerSessionId) {
@@ -265,6 +311,8 @@ export class Orchestrator {
           this.broadcast({ t: "delta", threadId: thread.id, text: ev.text });
         } else {
           if (ev.event.kind === "assistant") wrote = true;
+          // In "Ask first" the answer is already recorded; Claude lists refusals again at the end.
+          if (ev.event.kind === "permission" && ev.event.toolId && answered.has(ev.event.toolId)) continue;
           if (ev.event.kind === "turn_end") {
             ended = true;
             ok = ev.event.ok;

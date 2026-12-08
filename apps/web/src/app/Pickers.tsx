@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, Eye, FilePen, Search, ShieldOff } from "lucide-react";
+import { ArrowRight, Check, Eye, FilePen, Hand, Search, ShieldOff } from "lucide-react";
 import {
   EFFORTS,
   MODELS,
@@ -167,12 +167,14 @@ export function ModelPicker(props: {
 
 const MODE_ICONS: Record<PermissionMode, typeof Eye> = {
   plan: Eye,
+  default: Hand,
   acceptEdits: FilePen,
   bypassPermissions: ShieldOff,
 };
 
 const MODE_HINTS: Record<PermissionMode, string> = {
   plan: "Reads and plans. Changes nothing.",
+  default: "Asks you before it edits files or runs commands.",
   acceptEdits: "Edits files and runs file commands like mkdir. Other commands are refused.",
   bypassPermissions: "Edits files and runs commands without asking.",
 };

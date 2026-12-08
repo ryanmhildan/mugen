@@ -89,7 +89,7 @@ type ThreadRow = {
   updated_at: string;
 };
 
-export type ThreadRecord = Omit<Thread, "running">;
+export type ThreadRecord = Omit<Thread, "running" | "waiting">;
 
 const toThread = (r: ThreadRow): ThreadRecord => ({
   id: r.id,
