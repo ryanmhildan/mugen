@@ -344,6 +344,8 @@ export type ClientMessage =
   | { t: "server.info" }
   /** Whether a folder is in a git repository, for the new-thread screen. */
   | { t: "folder.info"; cwd: string }
+  /** Open the system's folder dialog on the server's machine (the web app in a browser). */
+  | { t: "folder.choose"; requestId: string; defaultPath?: string }
   /** Files in a folder whose path matches what was typed after @ in the composer. */
   | { t: "files.search"; cwd: string; query: string }
   | { t: "turn.send"; threadId: string; text: string; images?: ImageUpload[] }
@@ -396,6 +398,8 @@ export type ServerMessage =
   | { t: "git.file"; threadId: string; path: string; diff: FileDiff | null; note?: string }
   | { t: "server.info"; info: ServerInfo }
   | { t: "folder.info"; cwd: string; repo: boolean; branch: string | null }
+  /** The folder chosen in the dialog; null when it was cancelled. */
+  | { t: "folder.chosen"; requestId: string; path: string | null; error?: string }
   /** Paths relative to `cwd`, with forward slashes, best match first. */
   | { t: "files"; cwd: string; query: string; files: string[] }
   | { t: "worktrees"; worktrees: MugenWorktree[] }
@@ -424,6 +428,8 @@ export interface UpdateInfo {
 
 /** What the desktop app's preload offers the page, as `window.mugenDesktop`. */
 export interface DesktopBridge {
+  /** The system's folder dialog; null when cancelled. */
+  chooseFolder(defaultPath?: string): Promise<string | null>;
   updates: {
     get(): Promise<UpdateInfo>;
     check(): Promise<void>;

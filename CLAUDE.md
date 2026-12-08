@@ -94,6 +94,16 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   `image` blocks (`acpPrompt`), Codex as `localImage` paths (`codexInput`).
   The composer (`draftImages.ts`, `images.ts`) takes paste, drop and the
   attach button.
+- Project folder (`FolderPicker` in `App.tsx`): a menu of recent folders
+  (`recentFolders` in `format.ts`: the last one used, then the folders of
+  recently active threads, a worktree thread counting as its repository),
+  "Choose a different folder…" and "Type a path…". The dialog is Electron's
+  `dialog.showOpenDialog` in the desktop app (`chooseFolder` on the bridge,
+  IPC `mugen:folder:choose`); in a browser the server opens the system's own
+  (`folderDialog.ts`, `folder.choose` → `folder.chosen`): on Windows the
+  modern IFileOpenDialog through PowerShell (C# compiled by `Add-Type`; a
+  Windows test compiles it), `osascript` on macOS, `zenity` or `kdialog` on
+  Linux. Without one, the menu falls back to typing the path.
 - @-mentions (`files.ts`, `mention.ts`, `useMentions.ts`): typing `@word`
   in the composer sends `files.search` for the thread's folder (the chosen
   folder on the new-thread screen). The server lists files with

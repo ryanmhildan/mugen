@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lineDiff } from "../src/design/diff.ts";
-import { folderName, initials, relativePaths, relativeTime } from "../src/app/format.ts";
+import { folderName, initials, recentFolders, relativePaths, relativeTime, samePath } from "../src/app/format.ts";
 import { pickImages } from "../src/app/images.ts";
 import { insertMention, mentionAt, splitPath } from "../src/app/mention.ts";
 
@@ -77,4 +77,19 @@ test("insertMention puts the path in place of the word and a space after it", ()
   assert.equal(insertMention("@my", { start: 0, query: "my" }, 3, "My Docs/a.md").text, '@"My Docs/a.md" ');
   assert.deepEqual(splitPath("src/app/a.ts"), { dir: "src/app/", name: "a.ts" });
   assert.deepEqual(splitPath("a.ts"), { dir: "", name: "a.ts" });
+});
+
+test("recentFolders puts the last folder first and lists each folder once", () => {
+  const t = (cwd: string, updatedAt: string, extra: object = {}) => ({ cwd, updatedAt, ...extra });
+  const threads = [
+    t("D:\\work\\api", "2026-12-01"),
+    t("D:\\Work\\API\\", "2026-12-05"),
+    t("C:\\Users\\me\\.mugen\\worktrees\\app-1\\ab12", "2026-12-04", { worktree: { repo: "D:\\work\\app" } }),
+    t("D:\\old", "2026-12-06", { archivedAt: "2026-12-07" }),
+    t("D:\\work\\site", "2026-12-03"),
+  ];
+  assert.deepEqual(recentFolders(threads, "D:\\work\\site"), ["D:\\work\\site", "D:\\Work\\API\\", "D:\\work\\app"]);
+  assert.deepEqual(recentFolders(threads, null, 2), ["D:\\Work\\API\\", "D:\\work\\app"]);
+  assert.equal(samePath("D:\\Work\\API\\", "d:/work/api"), true);
+  assert.equal(samePath("", ""), false);
 });

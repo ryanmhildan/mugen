@@ -8,6 +8,7 @@ import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
 import { serveAttachment } from "./attachments.ts";
 import { folderFiles, rankFiles } from "./files.ts";
+import { chooseFolderNative } from "./folderDialog.ts";
 import { discardWorktree, listWorktrees, mergeWorktree, repoInfo, unmergedCount } from "./worktree.ts";
 
 const PORT = Number(process.env.MUGEN_PORT ?? 4870);
@@ -68,6 +69,12 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
         .deleteThread(msg.threadId)
         .then((note) => note && send(ws, { t: "notice", message: `Thread deleted. ${note}` }), fail(ws));
       return;
+    case "folder.choose":
+      return void chooseFolderNative(msg.defaultPath)
+        .then((path) => send(ws, { t: "folder.chosen", requestId: msg.requestId, path }))
+        .catch((err: unknown) =>
+          send(ws, { t: "folder.chosen", requestId: msg.requestId, path: null, error: err instanceof Error ? err.message : String(err) }),
+        );
     case "files.search":
       return void folderFiles(msg.cwd)
         .then((files) => send(ws, { t: "files", cwd: msg.cwd, query: msg.query, files: rankFiles(files, msg.query) }))

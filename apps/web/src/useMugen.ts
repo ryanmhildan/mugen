@@ -145,6 +145,8 @@ export function useMugen() {
   const [state, dispatch] = useReducer(reducer, initial);
   const socket = useRef<WebSocket | null>(null);
   const opened = useRef(new Set<string>());
+  // Folder dialogs the server is showing, by request id.
+  const dialogs = useRef(new Map<string, (answer: { path: string | null; error?: string }) => void>());
 
   useEffect(() => {
     let stopped = false;
@@ -164,7 +166,15 @@ export function useMugen() {
           ws.send(JSON.stringify({ t: "thread.open", threadId: id } satisfies ClientMessage));
         }
       };
-      ws.onmessage = (e) => dispatch({ type: "server", msg: JSON.parse(e.data) });
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data) as ServerMessage;
+        if (msg.t === "folder.chosen") {
+          dialogs.current.get(msg.requestId)?.({ path: msg.path, ...(msg.error ? { error: msg.error } : {}) });
+          dialogs.current.delete(msg.requestId);
+          return;
+        }
+        dispatch({ type: "server", msg });
+      };
       ws.onclose = () => {
         dispatch({ type: "connected", value: false });
         if (!stopped) timer = setTimeout(connect, Math.min(5000, 500 * 2 ** retry++));
@@ -191,9 +201,36 @@ export function useMugen() {
     [send],
   );
 
+  /**
+   * The system's folder dialog: Electron's in the desktop app, else one the
+   * local server opens. Resolves with null when the user cancels.
+   */
+  const chooseFolder = useCallback(async (defaultPath?: string): Promise<{ path: string | null; error?: string }> => {
+    const desktop = window.mugenDesktop;
+    if (desktop?.chooseFolder) {
+      try {
+        return { path: await desktop.chooseFolder(defaultPath) };
+      } catch (err) {
+        return { path: null, error: err instanceof Error ? err.message : String(err) };
+      }
+    }
+    const ws = socket.current;
+    if (ws?.readyState !== WebSocket.OPEN) return { path: null, error: "Not connected to the Mugen server." };
+    const requestId = crypto.randomUUID();
+    return new Promise((resolve) => {
+      dialogs.current.set(requestId, resolve);
+      ws.send(JSON.stringify({ t: "folder.choose", requestId, ...(defaultPath ? { defaultPath } : {}) } satisfies ClientMessage));
+      // A dropped connection never answers.
+      ws.addEventListener("close", () => {
+        if (dialogs.current.delete(requestId)) resolve({ path: null, error: "The connection to the server was lost." });
+      }, { once: true });
+    });
+  }, []);
+
   return {
     state,
     send,
+    chooseFolder,
     openThread,
     clearError: () => dispatch({ type: "clearError" }),
     clearNotice: () => dispatch({ type: "clearNotice" }),

@@ -3,6 +3,7 @@ import type { DesktopBridge, UpdateInfo } from "@mugen/contracts";
 
 // The page runs sandboxed without Node; this is all it gets from the desktop app.
 const bridge: DesktopBridge = {
+  chooseFolder: (defaultPath) => ipcRenderer.invoke("mugen:folder:choose", defaultPath),
   updates: {
     get: () => ipcRenderer.invoke("mugen:updates:get"),
     check: () => ipcRenderer.invoke("mugen:updates:check"),

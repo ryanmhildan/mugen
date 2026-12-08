@@ -1,6 +1,6 @@
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
-import { createWriteStream, existsSync } from "node:fs";
+import { createWriteStream, existsSync, statSync } from "node:fs";
 import { get } from "node:http";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -140,6 +140,17 @@ if (!app.requestSingleInstanceLock()) {
       () => window?.webContents,
       () => (quitting = true),
     );
+    // The system's folder dialog, for "Choose a different folder" on the new-thread screen.
+    ipcMain.handle("mugen:folder:choose", async (event, start: unknown) => {
+      if (!window || event.sender !== window.webContents) throw new Error("Not allowed.");
+      const from = typeof start === "string" && existsSync(start) && statSync(start).isDirectory() ? start : undefined;
+      const result = await dialog.showOpenDialog(window, {
+        title: "Choose a project folder",
+        properties: ["openDirectory", "createDirectory"],
+        ...(from ? { defaultPath: from } : {}),
+      });
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    });
     try {
       createWindow(DEV ? DEV_URL : await startServer());
     } catch (err) {

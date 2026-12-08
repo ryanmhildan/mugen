@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, ClipboardCheck, Folder, GitBranch, GitCompare, Info, PanelLeft, Route, Trash2, X } from "lucide-react";
+import { Archive, ClipboardCheck, Folder, FolderOpen, GitBranch, GitCompare, Info, PanelLeft, Route, TextCursorInput, Trash2, X } from "lucide-react";
 import {
   DEFAULT_FLOW,
   PERMISSION_MODES,
@@ -21,7 +21,7 @@ import { useDraftImages } from "./app/draftImages.ts";
 import { toUploads } from "./app/images.ts";
 import type { MentionSource } from "./app/mention.ts";
 import { Transcript } from "./app/Transcript.tsx";
-import { folderName, initials, relativePaths, threadProject } from "./app/format.ts";
+import { folderName, initials, recentFolders, relativePaths, samePath, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
 import { ChangesPanel } from "./app/ChangesPanel.tsx";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
@@ -29,7 +29,7 @@ import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Set
 import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
 import { useNotifications } from "./app/notify.ts";
 import { ImportScreen } from "./app/ImportScreen.tsx";
-import { Badge, Button, IconButton, Input, Logo, Popover } from "./design/components.tsx";
+import { Badge, Button, IconButton, Input, Logo, MenuItem, MenuLabel, MenuSeparator, Popover } from "./design/components.tsx";
 import { FlowPicker } from "./app/Pickers.tsx";
 import { DesignPage } from "./design/DesignPage.tsx";
 
@@ -69,7 +69,7 @@ export function App() {
 type Send = ReturnType<typeof useMugen>["send"];
 
 function Workspace({ settings }: { settings: SettingsSection | null }) {
-  const { state, send, openThread, clearError, clearNotice, clearCreated } = useMugen();
+  const { state, send, chooseFolder, openThread, clearError, clearNotice, clearCreated } = useMugen();
   // Asked again after a reconnect, since a message sent while offline is dropped.
   const askFolder = useCallback(
     (cwd: string) => {
@@ -79,7 +79,6 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
   );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR) !== "closed");
-  // The first message of a new thread waits here until the server creates it.
   // The first message of a thread being created, sent once the server has made it.
   const [pending, setPending] = useState<{ text: string; images: ImageUpload[] } | null>(null);
   const [importing, setImporting] = useState(false);
@@ -235,6 +234,8 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             busy={pending !== null || !state.connected}
             leading={leading}
             folders={state.folders}
+            recentFolders={recentFolders(state.threads, localStorage.getItem(LAST_CWD))}
+            chooseFolder={chooseFolder}
             onAskFolder={askFolder}
             fileSearch={state.fileSearch}
             onSearchFiles={(cwd, query) => send({ t: "files.search", cwd, query })}
@@ -285,6 +286,8 @@ function NewThreadScreen(props: {
   leading: ReactNode;
   folders: Record<string, { repo: boolean; branch: string | null }>;
   onAskFolder: (cwd: string) => void;
+  recentFolders: string[];
+  chooseFolder: ChooseFolder;
   fileSearch: MentionSource["result"];
   onSearchFiles: (cwd: string, query: string) => void;
   onStart: (input: {
@@ -392,6 +395,8 @@ function NewThreadScreen(props: {
                 onChange={setCwd}
                 open={folderOpen}
                 onOpenChange={setFolderOpen}
+                recent={props.recentFolders}
+                choose={props.chooseFolder}
               />
               {!flowOn && (
                 <button
@@ -428,22 +433,55 @@ function NewThreadScreen(props: {
   );
 }
 
+type ChooseFolder = ReturnType<typeof useMugen>["chooseFolder"];
+
+/**
+ * The project folder: recent folders, the system's folder dialog, or a typed
+ * path for when no dialog is at hand.
+ */
 function FolderPicker(props: {
   cwd: string;
   onChange: (cwd: string) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  recent: string[];
+  choose: ChooseFolder;
 }) {
+  const [typing, setTyping] = useState(false);
   const [value, setValue] = useState(props.cwd);
+  const [note, setNote] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (props.open) {
       setValue(props.cwd);
-      requestAnimationFrame(() => input.current?.select());
+    } else {
+      setNote(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.open]);
+  useEffect(() => {
+    if (props.open && typing) requestAnimationFrame(() => input.current?.select());
+  }, [props.open, typing]);
+
+  const use = (path: string) => {
+    props.onChange(path);
+    props.onOpenChange(false);
+  };
+  const browse = async () => {
+    props.onOpenChange(false);
+    setChoosing(true);
+    const answer = await props.choose(props.cwd || undefined);
+    setChoosing(false);
+    if (answer.path) return props.onChange(answer.path);
+    if (answer.error) {
+      // No dialog here (a Linux without zenity, say): type the path instead.
+      setNote(answer.error);
+      setTyping(true);
+      props.onOpenChange(true);
+    }
+  };
 
   return (
     <Popover
@@ -456,33 +494,67 @@ function FolderPicker(props: {
           type="button"
           className="chip"
           aria-expanded={props.open}
-          onClick={() => props.onOpenChange(!props.open)}
+          aria-haspopup="menu"
+          disabled={choosing}
+          onClick={() => {
+            setTyping(false);
+            props.onOpenChange(!props.open);
+          }}
           title={props.cwd || undefined}
         >
           <Folder size={14} />
-          {props.cwd ? folderName(props.cwd) : "Choose folder"}
+          {choosing ? "Choosing…" : props.cwd ? folderName(props.cwd) : "Choose folder"}
         </button>
       }
     >
-      <form
-        className="folder-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          props.onChange(value.trim());
-          props.onOpenChange(false);
-        }}
-      >
-        <Input
-          ref={input}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="D:\IT-Project\my-app"
-          aria-label="Project folder"
-        />
-        <Button type="submit" variant="primary" size="sm" disabled={!value.trim()}>
-          Use folder
-        </Button>
-      </form>
+      {typing ? (
+        <form
+          className="folder-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            use(value.trim());
+          }}
+        >
+          {note && <p className="folder-form__note" role="alert">{note}</p>}
+          <div className="folder-form__row">
+            <Input
+              ref={input}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder="D:\IT-Project\my-app"
+              aria-label="Project folder"
+            />
+            <Button type="submit" variant="primary" size="sm" disabled={!value.trim()}>
+              Use folder
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div role="menu" aria-label="Project folder">
+          {props.recent.length > 0 && (
+            <>
+              <MenuLabel>Recent</MenuLabel>
+              {props.recent.map((path) => (
+                <MenuItem
+                  key={path}
+                  icon={<Folder size={14} />}
+                  label={
+                    <span className="folder-menu__item">
+                      {folderName(path)}
+                      <span className="folder-menu__path">{path}</span>
+                    </span>
+                  }
+                  selected={samePath(path, props.cwd)}
+                  onSelect={() => use(path)}
+                />
+              ))}
+              <MenuSeparator />
+            </>
+          )}
+          <MenuItem icon={<FolderOpen size={14} />} label="Choose a different folder…" onSelect={() => void browse()} />
+          <MenuItem icon={<TextCursorInput size={14} />} label="Type a path…" onSelect={() => setTyping(true)} />
+        </div>
+      )}
     </Popover>
   );
 }
