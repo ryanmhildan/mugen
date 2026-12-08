@@ -5,12 +5,16 @@ import { DATA_DIR } from "./db.ts";
 import { Orchestrator } from "./orchestrator.ts";
 import { ProviderRegistry } from "./providers/registry.ts";
 import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
+import { serveStatic } from "./static.ts";
 
 const PORT = Number(process.env.MUGEN_PORT ?? 4870);
 // Local only for now. Remote access needs authentication first.
 const HOST = "127.0.0.1";
 
-const http = createServer((_req, res) => {
+// The desktop app sets MUGEN_WEB_DIR to the built web app; in dev, Vite serves it.
+const WEB_DIR = process.env.MUGEN_WEB_DIR;
+const http = createServer((req, res) => {
+  if (WEB_DIR) return serveStatic(WEB_DIR, req, res);
   res.writeHead(200, { "content-type": "text/plain" });
   res.end("Mugen server is running. Open the web app to use it.\n");
 });

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useRef,
   type ButtonHTMLAttributes,
   type ComponentProps,
@@ -195,6 +196,37 @@ export function MenuItem(props: {
       {props.selected && <Check size={14} className="ui-menu-item__check" />}
       {props.hint}
     </button>
+  );
+}
+
+/** The Mugen mark: one unbroken loop (無限, "without limit"). */
+export function Logo({ size = 20, label }: { size?: number; label?: string }) {
+  const id = useId();
+  return (
+    <svg
+      className="ui-logo"
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style={{ stopColor: "var(--mark-from)" }} />
+          <stop offset="1" style={{ stopColor: "var(--mark-to)" }} />
+        </linearGradient>
+      </defs>
+      <path
+        d="M4.5 16c0-3.4 2.4-5.8 5.4-5.8 5.6 0 6.6 11.6 12.2 11.6 3 0 5.4-2.4 5.4-5.8s-2.4-5.8-5.4-5.8c-5.6 0-6.6 11.6-12.2 11.6-3 0-5.4-2.4-5.4-5.8Z"
+        fill="none"
+        stroke={`url(#${id})`}
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

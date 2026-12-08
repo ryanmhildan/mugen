@@ -1,6 +1,6 @@
 import { query, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { describeClaudeTool } from "./claude-tools.ts";
-import { childEnv } from "./cli.ts";
+import { childEnv, installCandidates } from "./cli.ts";
 import { getProviderSettings } from "./settings.ts";
 import type { AdapterEvent, ProviderAdapter, TurnInput } from "./types.ts";
 
@@ -108,6 +108,18 @@ function* mapMessage(m: SDKMessage): Generator<AdapterEvent> {
   }
 }
 
+/**
+ * The Claude Code binary to run: the one set in Settings, else, in the desktop
+ * app (which does not ship the SDK's own copy), the user's installed `claude`.
+ * Undefined means the SDK's bundled binary.
+ */
+function claudeExecutable(): string | undefined {
+  const configured = getProviderSettings("claude").binaryPath;
+  if (configured) return configured;
+  if (process.env.MUGEN_SYSTEM_CLAUDE === "1") return installCandidates("claude")[0];
+  return undefined;
+}
+
 export const claudeAdapter: ProviderAdapter = {
   id: "claude",
 
@@ -152,9 +164,7 @@ export const claudeAdapter: ProviderAdapter = {
         settingSources: ["user", "project", "local"],
         abortController,
         env: childEnv(),
-        ...(getProviderSettings("claude").binaryPath
-          ? { pathToClaudeCodeExecutable: getProviderSettings("claude").binaryPath }
-          : {}),
+        ...(claudeExecutable() ? { pathToClaudeCodeExecutable: claudeExecutable() } : {}),
       },
     });
 

@@ -1,0 +1,21 @@
+{
+  "name": "@mugen/desktop",
+  "productName": "Mugen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One desktop for your coding agents.",
+  "author": "ryanmhildan",
+  "main": "out/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "dev": "node scripts/build.mjs --main-only && electron . --dev",
+    "dist": "npm run build && electron-builder --publish never",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  }
+}

@@ -9,6 +9,9 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n server,web -c blue,magenta \"npm run dev -w @mugen/server\" \"npm run dev -w @mugen/web\"",
+    "desktop": "npm run start -w @mugen/desktop",
+    "desktop:dev": "npm run dev -w @mugen/desktop",
+    "dist": "npm run dist -w @mugen/desktop",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {

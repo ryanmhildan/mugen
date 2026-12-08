@@ -144,10 +144,10 @@ a.ui-icon-btn {
 }
 .ui-badge--accent {
   background: var(--accent-soft);
-  color: #9cc1fb;
+  color: var(--accent-strong);
 }
 .ui-badge--success {
-  background: rgb(63 184 113 / 0.14);
+  background: var(--success-soft);
   color: var(--success);
 }
 .ui-badge--danger {

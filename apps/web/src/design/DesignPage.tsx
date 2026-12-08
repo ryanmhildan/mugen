@@ -12,6 +12,7 @@ import {
   MenuLabel,
   MenuSeparator,
   Popover,
+  Logo,
   ProviderMark,
   Segmented,
   Spinner,
@@ -155,6 +156,7 @@ export function DesignPage() {
           <Spinner />
           <Kbd>Ctrl</Kbd>
           <Kbd>Enter</Kbd>
+          <Logo size={24} label="Mugen" />
           <ProviderMark provider="claude" size={16} />
           <ProviderMark provider="antigravity" size={16} />
         </div>

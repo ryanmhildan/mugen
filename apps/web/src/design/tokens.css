@@ -1,30 +1,30 @@
 /*
  * Mugen design tokens.
- * Temporary look: a near-black, low-contrast-chrome style close to T3 Code,
- * written from scratch. Change the values here to give Mugen its own identity;
- * components only read these variables.
+ * Identity: "sumi" warm ink neutrals with a wisteria accent. Mugen (無限)
+ * means "without limit"; the mark is one unbroken loop.
+ * Components only read these variables.
  */
 :root {
   color-scheme: dark;
 
-  /* Neutrals, from the page background up to the strongest text */
-  --gray-0: #000000;
-  --gray-50: #070707;
-  --gray-100: #0c0c0d;
-  --gray-150: #121213;
-  --gray-200: #18181a;
-  --gray-300: #222225;
-  --gray-400: #2e2e32;
-  --gray-500: #4a4a50;
-  --gray-600: #6e6e76;
-  --gray-700: #9a9aa2;
-  --gray-800: #c9c9ce;
-  --gray-900: #f4f4f5;
+  /* Neutrals: warm ink, from the page background up to the strongest text */
+  --gray-0: #0d0c0b;
+  --gray-50: #121110;
+  --gray-100: #171615;
+  --gray-150: #1c1b19;
+  --gray-200: #23211f;
+  --gray-300: #2d2b28;
+  --gray-400: #3a3733;
+  --gray-500: #57534d;
+  --gray-600: #7d7870;
+  --gray-700: #a6a097;
+  --gray-800: #d3cec6;
+  --gray-900: #f3efe8;
 
   /* Semantic colors */
   --bg: var(--gray-0);
-  --bg-sidebar: var(--gray-0);
-  --surface: #0f0f10;                 /* composer, cards */
+  --bg-sidebar: var(--gray-50);
+  --surface: var(--gray-100);         /* composer, cards */
   --surface-raised: var(--gray-150);  /* popovers, menus */
   --surface-hover: var(--gray-200);
   --surface-active: var(--gray-300);
@@ -38,20 +38,28 @@
   --text-muted: var(--gray-600);
   --text-faint: var(--gray-500);
 
-  --accent: #3b82f6;
-  --accent-hover: #2f74e6;
-  --accent-text: #ffffff;
-  --accent-soft: rgb(59 130 246 / 0.14);
+  /* Wisteria: light enough to carry dark text */
+  --accent: #a593ff;
+  --accent-hover: #b8a9ff;
+  --accent-text: #15112a;
+  --accent-soft: rgb(165 147 255 / 0.14);
+  --accent-strong: #c7bcff;           /* accent as text on dark, links */
+  --mark-from: #c7bcff;
+  --mark-to: #7e67f0;
 
-  --success: #3fb871;
-  --warning: #e0a63a;
-  --danger: #ef5350;
-  --danger-soft: rgb(239 83 80 / 0.12);
+  --success: #5cc08a;
+  --success-soft: rgb(92 192 138 / 0.15);
+  --warning: #e3ac4a;
+  --danger: #f06a5f;
+  --danger-soft: rgb(240 106 95 / 0.12);
+  --danger-border: rgb(240 106 95 / 0.35);
+  --danger-surface: #1f1210;
+  --danger-text: #ffd9d4;
 
   /* Diffs */
-  --diff-add-bg: rgb(63 184 113 / 0.12);
+  --diff-add-bg: rgb(92 192 138 / 0.12);
   --diff-add-text: #8fdcaf;
-  --diff-del-bg: rgb(239 83 80 / 0.12);
+  --diff-del-bg: rgb(240 106 95 / 0.12);
   --diff-del-text: #f4a3a1;
 
   /* Provider marks */
@@ -81,15 +89,15 @@
   --space-8: 32px;
 
   /* Shape */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
   --radius-full: 999px;
 
   /* Depth */
-  --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.6), 0 0 0 1px var(--border);
-  --shadow-composer: 0 8px 30px rgb(0 0 0 / 0.45);
+  --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.5), 0 0 0 1px var(--border);
+  --shadow-composer: 0 10px 34px rgb(0 0 0 / 0.4);
 
   /* Layout */
   --sidebar-width: 256px;

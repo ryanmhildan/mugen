@@ -1,0 +1,38 @@
+# Installer for Mugen. Build with: npm run dist -w @mugen/desktop
+appId: dev.mugen.desktop
+productName: Mugen
+copyright: Copyright © 2026 ryanmhildan
+directories:
+  output: release
+  buildResources: resources
+# Everything is bundled by scripts/build.mjs, so no node_modules are shipped.
+files:
+  - package.json
+  - out/**
+npmRebuild: false
+nodeGypRebuild: false
+asar: true
+# The server runs as a separate Node process; keep it and the web app on disk.
+asarUnpack:
+  - out/server/**
+  - out/web/**
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: out/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Mugen
+  artifactName: Mugen-Setup-${version}.${ext}
+mac:
+  target: dmg
+  icon: out/icon.png
+  category: public.app-category.developer-tools
+linux:
+  target: AppImage
+  icon: out/icon.png
+  category: Development

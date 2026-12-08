@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Import, PanelLeft, Palette, Search, Settings, SquarePen } from "lucide-react";
 import type { Thread } from "@mugen/contracts";
-import { IconButton, Spinner } from "../design/components.tsx";
+import { IconButton, Logo, Spinner } from "../design/components.tsx";
 import { folderName, initials, relativeTime } from "./format.ts";
 
 export function Sidebar(props: {
@@ -28,7 +28,10 @@ export function Sidebar(props: {
         <IconButton label="Hide sidebar" onClick={props.onCollapse}>
           <PanelLeft size={16} />
         </IconButton>
-        <span className="sidebar-brand">Mugen</span>
+        <span className="sidebar-brand">
+          <Logo size={18} />
+          Mugen
+        </span>
       </div>
 
       <div className="sidebar-search">

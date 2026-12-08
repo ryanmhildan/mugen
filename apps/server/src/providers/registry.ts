@@ -10,7 +10,7 @@ import {
 } from "@mugen/contracts";
 import { AcpConnection } from "./acp.ts";
 import { AGY_MIN_VERSION, locateAgy } from "./antigravity.ts";
-import { openTerminal, parseVersion, run, versionAtLeast } from "./cli.ts";
+import { installCandidates, openTerminal, parseVersion, run, versionAtLeast } from "./cli.ts";
 import { getProviderSettings, updateProviderSettings } from "./settings.ts";
 
 // Settings → Providers: what is installed, who is signed in, and the actions
@@ -32,7 +32,7 @@ const empty = (message: string): ProviderStatus => ({
 });
 
 function claudeBin(): string {
-  return getProviderSettings("claude").binaryPath || "claude";
+  return getProviderSettings("claude").binaryPath || installCandidates("claude")[0];
 }
 
 const PLAN_NAMES: Record<string, string> = {

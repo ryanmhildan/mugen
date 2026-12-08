@@ -35,6 +35,8 @@ export function childEnv(): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = { ...process.env };
   delete env.CLAUDECODE;
   delete env.CLAUDE_CODE_ENTRYPOINT;
+  // Set for the desktop app's own server; other Electron apps (VS Code's `code`) break with it.
+  delete env.ELECTRON_RUN_AS_NODE;
   return env;
 }
 

@@ -25,7 +25,7 @@ import { ChangesPanel } from "./app/ChangesPanel.tsx";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen } from "./app/Settings.tsx";
 import { ImportScreen } from "./app/ImportScreen.tsx";
-import { Badge, Button, IconButton, Input, Popover } from "./design/components.tsx";
+import { Badge, Button, IconButton, Input, Logo, Popover } from "./design/components.tsx";
 import { FlowPicker } from "./app/Pickers.tsx";
 import { DesignPage } from "./design/DesignPage.tsx";
 
@@ -285,6 +285,7 @@ function NewThreadScreen(props: {
     <section className="screen">
       <TopBar leading={props.leading} project={project ?? undefined} title="New thread" />
       <div className="hero">
+        <Logo size={44} />
         <h1 className="hero__title">
           {project ? `What should we build in ${project}?` : "What should we build?"}
         </h1>

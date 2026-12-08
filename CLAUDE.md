@@ -10,6 +10,8 @@ its own name and logo. It is not a fork: do not copy T3 Code's code or branding.
 npm install
 npm run dev        # server on 127.0.0.1:4870, web on http://localhost:5180
 npm run typecheck
+npm run desktop    # build apps/desktop/out and open the Electron app
+npm run dist       # installer in apps/desktop/release (NSIS on Windows)
 ```
 
 Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
@@ -84,6 +86,17 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   (300 KB cap, binary check, path must stay inside the folder); commit is
   `add -A` + `commit`. Mugen never pushes. In a folder without git, the
   Changes panel lists the edits agents made in the thread.
+- `apps/desktop`: Electron shell. `scripts/build.mjs` bundles the server with
+  esbuild into `out/server/index.mjs`, builds the web app into `out/web`,
+  renders `out/icon.png` from the favicon (`scripts/icon.cjs`) and builds
+  `out/main.cjs`. `main.ts` spawns the server with Electron's binary and
+  `ELECTRON_RUN_AS_NODE=1` on port 4871 (fixed, so localStorage keeps its
+  origin; a free port if taken), sets `MUGEN_WEB_DIR` (the server then serves
+  the web app, `static.ts`) and `MUGEN_SYSTEM_CLAUDE=1`: the installer does not
+  ship the SDK's 360 MB Claude Code binary and uses the user's `claude`
+  instead. `childEnv()` drops `ELECTRON_RUN_AS_NODE` for agent commands.
+  Server and web are unpacked from the asar (`asarUnpack`); the log is
+  `server.log` in Electron's userData. `--dev` loads Vite on 5180 instead.
 - `apps/web`: React + Vite. `useMugen.ts` holds the WebSocket and state.
   - `src/design/`: the design system. `tokens.css` (colors, type, space,
     radius, motion), `base.css`, `components.css` + `components.tsx`
@@ -100,9 +113,9 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   (provider brand colors are tokens too).
 - Reuse a primitive from `design/components.tsx` before writing a new one; add
   new primitives there and show them on the `#/design` page.
-- The current look is a temporary near-black style close to T3 Code, written
-  from scratch. Before Mugen is published, give it its own identity by changing
-  the tokens, and keep the T3 name, logo and assets out of it.
+- Identity: "sumi" warm ink neutrals, a wisteria accent (dark text on it), and
+  the `Logo` primitive (one unbroken loop, 無限). Keep the T3 name, logo and
+  assets out of it.
 - Provider marks are neutral icons, not the vendors' logos.
 - Don't show controls that do nothing yet (attachments, voice): add them with
   their feature.
@@ -128,4 +141,4 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
    Research → Review → Execute mode.
 5. ✅ Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.
 6. ✅ Approval UI ("ask" mode via `canUseTool`), file diffs, git.
-7. Electron shell, installer, Mugen branding.
+7. ✅ Electron shell, installer, Mugen branding.
