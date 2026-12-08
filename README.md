@@ -1,15 +1,18 @@
 # Mugen
 
 One desktop for your coding agents. Mugen drives the agents you are already
-signed in to (Claude Code today, Antigravity next) and shows them in one fast
+signed in to (Claude Code and Antigravity) and shows them in one fast
 interface, so you can research with one model and build with another.
 
-> Work in progress. Stage 1 of 7: Claude threads with streaming and resume.
+> Work in progress. Stages 1–2 of 7 are done: Claude and Antigravity threads
+> with streaming and resume, and Settings → Providers for sign-in status,
+> updates and CLI paths.
 
 ## Requirements
 
 - Node.js 24+
 - Claude Code, signed in: `claude auth login`
+- Antigravity CLI 1.5.1 or newer (`agy update`), signed in with Google
 
 Mugen never sees your credentials. Each agent runs with its own official login.
 
@@ -29,7 +32,8 @@ Web UI (React)  ──WebSocket──  Server (Node)
                                 ├─ Orchestrator: threads, turns, events
                                 ├─ SQLite: threads and their history
                                 └─ Provider adapters
-                                    └─ Claude: @anthropic-ai/claude-agent-sdk
+                                    ├─ Claude: @anthropic-ai/claude-agent-sdk
+                                    └─ Antigravity: ACP over `agy acp`
 ```
 
 Every provider sits behind an adapter that turns its own protocol into one
