@@ -15,6 +15,7 @@ import * as db from "./db.ts";
 import { listClaudeSessions, readClaudeSession } from "./importer.ts";
 import { executePrompt, researchPrompt, transcriptContext, withContext } from "./handoff.ts";
 import { antigravityAdapter } from "./providers/antigravity.ts";
+import { codexAdapter } from "./providers/codex.ts";
 import { claudeAdapter } from "./providers/claude.ts";
 import { getProviderSettings } from "./providers/settings.ts";
 import type { PermissionAsk, ProviderAdapter } from "./providers/types.ts";
@@ -22,6 +23,7 @@ import type { PermissionAsk, ProviderAdapter } from "./providers/types.ts";
 const adapters: Record<ProviderId, ProviderAdapter> = {
   claude: claudeAdapter,
   antigravity: antigravityAdapter,
+  codex: codexAdapter,
 };
 
 function requireModel(id: string) {

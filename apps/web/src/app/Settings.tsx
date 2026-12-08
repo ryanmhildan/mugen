@@ -181,7 +181,9 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
             hint={
               info.id === "antigravity"
                 ? "Signing in, switching and signing out happen in the Antigravity CLI window."
-                : "Signing in happens in the Claude Code login window. Mugen never sees your credentials."
+                : info.id === "codex"
+                  ? "Signing in happens through codex login, with your ChatGPT account. Mugen never sees your credentials."
+                  : "Signing in happens in the Claude Code login window. Mugen never sees your credentials."
             }
           >
             <span className="provider-row__value">
@@ -205,7 +207,10 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
                     variant="danger"
                     disabled={!s.compatible || busy !== null}
                     onClick={() => {
-                      if (info.id === "antigravity" || confirm(`Sign out of ${name}? Claude Code will sign out on this computer too.`)) {
+                      if (
+                        info.id === "antigravity" ||
+                        confirm(`Sign out of ${name}? ${info.id === "codex" ? "Codex" : "Claude Code"} will sign out on this computer too.`)
+                      ) {
                         act("signOut");
                       }
                     }}

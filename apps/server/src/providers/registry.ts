@@ -10,6 +10,7 @@ import {
 } from "@mugen/contracts";
 import { AcpConnection } from "./acp.ts";
 import { AGY_MIN_VERSION, locateAgy } from "./antigravity.ts";
+import { isDesktopCopy, locateCodex, openCodex } from "./codex.ts";
 import { installCandidates, openTerminal, parseVersion, run, versionAtLeast } from "./cli.ts";
 import { getProviderSettings, updateProviderSettings } from "./settings.ts";
 
@@ -131,9 +132,61 @@ async function checkAntigravity(): Promise<ProviderStatus> {
   }
 }
 
+const CODEX_PLANS: Record<string, string> = {
+  free: "ChatGPT Free",
+  go: "ChatGPT Go",
+  plus: "ChatGPT Plus",
+  pro: "ChatGPT Pro",
+  prolite: "ChatGPT Pro Lite",
+  promax: "ChatGPT Pro Max",
+  team: "ChatGPT Team",
+  business: "ChatGPT Business",
+  enterprise: "ChatGPT Enterprise",
+  edu: "ChatGPT Edu",
+};
+
+async function checkCodex(): Promise<ProviderStatus> {
+  const found = await locateCodex();
+  if (!found) return empty("Codex CLI was not found. Install Codex, or set its path below.");
+  const base = { installed: true, version: found.version, binary: found.bin, compatible: true, checkedAt: now() };
+  let conn: AcpConnection | undefined;
+  try {
+    // account/read reports the sign-in the CLI has, without its token.
+    const result = await Promise.race([
+      (async () => {
+        conn = await openCodex(found.bin, homedir());
+        return conn.request("account/read", {});
+      })(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 15_000)),
+    ]);
+    const account = result?.account;
+    if (!account) {
+      return { ...base, signedIn: result ? false : null, account: null, plan: null, message: result ? "Not signed in. Sign in to use Codex." : "Codex did not answer in time." };
+    }
+    const plan =
+      account.type === "chatgpt"
+        ? (CODEX_PLANS[account.planType] ?? `ChatGPT ${account.planType}`)
+        : account.type === "apiKey"
+          ? "API key"
+          : String(account.type);
+    return {
+      ...base,
+      signedIn: true,
+      account: account.email ?? (account.type === "chatgpt" ? "ChatGPT account" : null),
+      plan,
+      message: null,
+    };
+  } catch (err) {
+    return { ...base, signedIn: false, account: null, plan: null, message: err instanceof Error ? err.message : String(err) };
+  } finally {
+    await conn?.close();
+  }
+}
+
 const CHECKS: Record<ProviderId, () => Promise<ProviderStatus>> = {
   claude: checkClaude,
   antigravity: checkAntigravity,
+  codex: checkCodex,
 };
 
 export class ProviderRegistry {
@@ -190,6 +243,22 @@ export class ProviderRegistry {
     if (!bin) throw new Error("Install the CLI first, or set its path.");
 
     if (action === "signIn" || action === "signOut") {
+      if (id === "codex") {
+        if (action === "signIn") {
+          // `codex login` opens the ChatGPT sign-in in the browser and stores it for the CLI.
+          openTerminal(bin, ["login"]);
+          this.notice("Finish signing in to Codex in the browser, then press Refresh.");
+          return;
+        }
+        this.busy.set(id, "signOut");
+        this.publish();
+        const result = await run(bin, ["logout"]);
+        this.busy.delete(id);
+        if (!result.ok) throw new Error(`Sign out failed: ${(result.stderr || result.stdout).trim()}`);
+        this.notice("Signed out of Codex.");
+        await this.refresh([id]);
+        return;
+      }
       if (id === "claude") {
         if (action === "signIn") {
           openTerminal(bin, ["auth", "login"]);
@@ -216,6 +285,10 @@ export class ProviderRegistry {
     }
 
     // update: each CLI's own updater.
+    if (id === "codex" && isDesktopCopy(bin)) {
+      this.notice("This Codex CLI belongs to the Codex app, which keeps it up to date.");
+      return;
+    }
     this.busy.set(id, "update");
     this.publish();
     const result = await run(bin, ["update"], 5 * 60_000);

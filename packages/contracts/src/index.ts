@@ -1,11 +1,12 @@
 // The wire boundary between the Mugen server and its clients.
 // Clients only ever see these shapes, never a provider's native messages.
 
-export type ProviderId = "claude" | "antigravity";
+export type ProviderId = "claude" | "antigravity" | "codex";
 
 export const PROVIDERS: { id: ProviderId; label: string }[] = [
   { id: "claude", label: "Claude" },
   { id: "antigravity", label: "Antigravity" },
+  { id: "codex", label: "Codex" },
 ];
 
 /** How hard the model thinks before answering. */
@@ -39,6 +40,8 @@ export const MODELS: ModelOption[] = [
   { id: "gemini-4-neon", label: "Gemini 4 Neon", provider: "antigravity", efforts: ["low", "medium", "high", "xhigh"] },
   { id: "gemini-4-carbon", label: "Gemini 4 Carbon", provider: "antigravity", efforts: ["low", "medium", "high"] },
   { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", provider: "antigravity", efforts: ["low", "medium", "high", "xhigh"] },
+  { id: "gpt-6-luna", label: "GPT-6 Luna", provider: "codex", efforts: ALL_EFFORTS },
+  { id: "gpt-5.6-luna", label: "GPT-5.6 Luna", provider: "codex", efforts: ALL_EFFORTS },
 ];
 
 export const DEFAULT_MODEL = "claude-opus-5-5";

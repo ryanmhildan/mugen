@@ -46,12 +46,34 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     - `agy` must be 1.5.1 or newer (`agy update`). Lookup order: binary path
       from Settings, `MUGEN_AGY_PATH`, `%LOCALAPPDATA%\agy\bin`,
       `~/.local/bin`, PATH.
+    - `codex.ts`: spawns `codex app-server` per turn and reuses the JSON-RPC
+      line client in `acp.ts` (app-server accepts the same framing):
+      `initialize` → `initialized` → `thread/start` or `thread/resume`
+      (Codex thread id = `providerSessionId`) → `turn/start` with `effort`;
+      the turn ends on `turn/completed`. Access maps to sandbox + approval
+      policy: plan → `read-only`/`never`, Ask first →
+      `workspace-write`/`untrusted` (questions arrive as
+      `item/commandExecution/requestApproval` and
+      `item/fileChange/requestApproval`, answered `accept`/`decline`),
+      acceptEdits → `workspace-write`/`on-request` + decline, full access →
+      `danger-full-access`/`never`. Items map to tool calls: commandExecution
+      (shown without the `powershell.exe -Command` wrapper, from
+      `commandActions`), fileChange (unified diff → `FileDiff`), mcpToolCall,
+      webSearch, collabAgentToolCall. The workspace sandbox blocks writes to
+      `.git`, so `git add` fails there unless access is full. Protocol types:
+      `codex app-server generate-ts --out <dir>`. Lookup order: binary path
+      from Settings, `MUGEN_CODEX_PATH`, the npm package's vendored binary,
+      `~/.local/bin`, PATH, then the newest copy the Codex desktop app keeps
+      in `%LOCALAPPDATA%\OpenAI\Codex\bin\<build>\codex.exe` (that copy
+      updates with the app, so Update only says so).
     - `registry.ts`: Settings → Providers. Checks each CLI (`claude --version`,
       `claude auth status`; `agy --version`, ACP `authenticate`, plan from
-      `_meta.antigravity.tier.name`) and runs actions. Sign in opens the CLI's
-      own login in a terminal window (`claude auth login`; `agy`, where the
-      user types `/logout` to switch account). Sign out runs
-      `claude auth logout`; update runs `<cli> update`. Settings (enabled,
+      `_meta.antigravity.tier.name`; `codex --version`, app-server
+      `account/read` for the ChatGPT plan) and runs actions. Sign in opens the
+      CLI's own login in a terminal window (`claude auth login`;
+      `codex login`; `agy`, where the user types `/logout` to switch
+      account). Sign out runs `claude auth logout` or `codex logout`; update
+      runs `<cli> update`. Settings (enabled,
       display name, binary path) live in the `settings` table; a provider
       that is turned off can't start turns.
 - Switching a thread to another provider's model records a `handoff` event,
@@ -124,11 +146,13 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 
 ## Rules
 
-- **Never touch credentials.** Mugen must not read, store or forward Claude or
-  Google tokens, and must not offer its own Claude.ai login. Claude runs through
+- **Never touch credentials.** Mugen must not read, store or forward Claude,
+  Google or OpenAI tokens (never open `~/.codex/auth.json`), and must not offer
+  its own Claude.ai login. Claude runs through
   `@anthropic-ai/claude-agent-sdk`, which uses the user's own `claude auth login`
   (or their `ANTHROPIC_API_KEY`). Antigravity runs through the official
-  `agy acp`. Anthropic does not allow third-party apps to offer Claude.ai login.
+  `agy acp`, Codex through the official `codex app-server` with the user's
+  `codex login`. Anthropic does not allow third-party apps to offer Claude.ai login.
 - The server binds to 127.0.0.1 and checks the WebSocket Origin. Remote access
   needs authentication before it is opened up.
 - Dev server uses `node --watch --import tsx`; `tsx watch` hung at startup when

@@ -159,6 +159,7 @@ export function DesignPage() {
           <Logo size={24} label="Mugen" />
           <ProviderMark provider="claude" size={16} />
           <ProviderMark provider="antigravity" size={16} />
+          <ProviderMark provider="codex" size={16} />
         </div>
       </Section>
 

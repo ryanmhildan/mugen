@@ -1,8 +1,10 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
+import { childEnv } from "./cli.ts";
 
-// A minimal Agent Client Protocol connection: JSON-RPC 2.0, one message per
-// line, over the agent's stdin and stdout. Spec: https://agentclientprotocol.com
+// A minimal JSON-RPC 2.0 connection, one message per line, over an agent's
+// stdin and stdout. Used for ACP (https://agentclientprotocol.com) and for
+// Codex's app-server, which speaks the same framing.
 
 type Id = number | string;
 type Json = Record<string, unknown>;
@@ -28,6 +30,10 @@ export class AcpConnection {
   private pending = new Map<Id, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   private stderr = "";
   private closed: Promise<void>;
+  /** Settles when the agent process has exited, for whatever reason. */
+  get exited(): Promise<void> {
+    return this.closed;
+  }
 
   /** Called for each notification from the agent, such as `session/update`. */
   onNotification: (method: string, params: any) => void = () => {};
@@ -37,7 +43,7 @@ export class AcpConnection {
   };
 
   constructor(command: string, args: string[], cwd: string) {
-    this.child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    this.child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: childEnv() });
     this.child.stderr.setEncoding("utf8");
     this.child.stderr.on("data", (chunk: string) => {
       this.stderr = (this.stderr + chunk).slice(-4000);

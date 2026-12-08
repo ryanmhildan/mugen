@@ -9,6 +9,8 @@ import {
 import { Check } from "lucide-react";
 import antigravityLogo from "./marks/antigravity.svg";
 import claudeLogo from "./marks/claude.svg";
+import codexLogo from "./marks/codex.svg";
+import type { ProviderId } from "@mugen/contracts";
 import { lineDiff } from "./diff.ts";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -233,9 +235,9 @@ export function Logo({ size = 20, label }: { size?: number; label?: string }) {
 }
 
 /** Each provider's own logo, to show which agent a model or thread uses. */
-const PROVIDER_LOGOS = { claude: claudeLogo, antigravity: antigravityLogo } as const;
+const PROVIDER_LOGOS: Record<ProviderId, string> = { claude: claudeLogo, antigravity: antigravityLogo, codex: codexLogo };
 
-export function ProviderMark({ provider, size = 14 }: { provider: "claude" | "antigravity"; size?: number }) {
+export function ProviderMark({ provider, size = 14 }: { provider: ProviderId; size?: number }) {
   return (
     <span className="ui-provider" aria-hidden>
       <img src={PROVIDER_LOGOS[provider]} width={size} height={size} alt="" draggable={false} />

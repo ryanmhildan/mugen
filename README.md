@@ -1,12 +1,12 @@
 # Mugen
 
 One desktop for your coding agents. Mugen drives the agents you are already
-signed in to (Claude Code and Antigravity) and shows them in one fast
+signed in to (Claude Code, Antigravity and Codex) and shows them in one fast
 interface, so you can research with one model and build with another.
 
 > Stages 1–7 are done:
 >
-> - Claude and Antigravity threads with streaming and resume
+> - Claude, Antigravity and Codex threads with streaming and resume
 > - Settings → Providers: sign-in status, updates and CLI paths
 > - One event model for tool calls, file diffs and permissions
 > - Switch provider mid-thread: the new agent gets the conversation so far
@@ -22,6 +22,7 @@ interface, so you can research with one model and build with another.
 - Node.js 24+
 - Claude Code, signed in: `claude auth login`
 - Antigravity CLI 1.5.1 or newer (`agy update`), signed in with Google
+- Codex CLI (`npm i -g @openai/codex`, or the Codex app), signed in: `codex login`
 
 Mugen never sees your credentials. Each agent runs with its own official login.
 
@@ -52,7 +53,8 @@ Web UI (React)  ──WebSocket──  Server (Node)
                                 ├─ SQLite: threads and their history
                                 └─ Provider adapters
                                     ├─ Claude: @anthropic-ai/claude-agent-sdk
-                                    └─ Antigravity: ACP over `agy acp`
+                                    ├─ Antigravity: ACP over `agy acp`
+                                    └─ Codex: JSON-RPC over `codex app-server`
 ```
 
 Every provider sits behind an adapter that turns its own protocol into one
@@ -61,6 +63,6 @@ shared event format, so the UI and storage never depend on a specific agent.
 ## Trademarks
 
 Claude is a trademark of Anthropic. Antigravity and Gemini are trademarks of
-Google. Their logos are shown only to mark which agent is in use (icons from
+Google. Codex, ChatGPT and GPT are trademarks of OpenAI. Their logos are shown only to mark which agent is in use (icons from
 [LobeHub Icons](https://github.com/lobehub/lobe-icons), MIT). Mugen is an
-independent project and is not affiliated with or endorsed by either company.
+independent project and is not affiliated with or endorsed by any of these companies.
