@@ -56,6 +56,8 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   branches in Settings.
 - **Show, don't describe.** Paste, drop or attach screenshots and other images,
   and every agent sees them. Type `@` to mention a file of the project.
+- **Commands at hand.** Type `/` to switch the access level, open a new
+  thread or the Changes panel, or run Claude Code's own commands and skills.
 - **Bring your history.** Import Claude Code sessions and continue them as a
   branch. The original session is never changed.
 - **Made to be used all day.** Two styles (Winter, with snow settling on the
@@ -78,6 +80,14 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   <tr>
     <td align="center"><sub>Git status and per-file diffs</sub></td>
     <td align="center"><sub>Light theme with the jade accent</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/commands.png" alt="The / menu with Mugen's commands and Claude Code commands and skills"></td>
+    <td width="50%"><img src="docs/screenshots/night.png" alt="A thread in the Night style with the wisteria accent"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Type / for Mugen's and Claude Code's commands</sub></td>
+    <td align="center"><sub>The Night style, without snow</sub></td>
   </tr>
 </table>
 

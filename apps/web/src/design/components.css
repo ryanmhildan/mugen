@@ -188,6 +188,8 @@ a.ui-icon-btn {
   background: var(--accent);
 }
 .ui-switch[aria-checked="true"]::after {
+  /* The color of text on the accent, so the knob shows on a snow-white track too. */
+  background: var(--accent-text);
   transform: translateX(14px);
 }
 
