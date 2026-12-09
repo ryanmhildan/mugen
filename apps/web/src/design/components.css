@@ -451,3 +451,12 @@ a.ui-icon-btn {
   height: 100%;
   pointer-events: none;
 }
+
+/* CodeView: read-only code (CodeMirror), filling its box */
+.ui-code {
+  height: 100%;
+  min-height: 0;
+}
+.ui-code .cm-editor {
+  height: 100%;
+}

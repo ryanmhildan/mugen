@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowUp, Plus, Settings, Trash2, Zap } from "lucide-react";
 import {
   Badge,
@@ -21,6 +21,15 @@ import {
   Switch,
 } from "./components.tsx";
 import "./design-page.css";
+
+const CodeView = lazy(() => import("./CodeView.tsx").then((m) => ({ default: m.CodeView })));
+
+const SAMPLE_CODE = `// The Files panel shows code read-only.
+export function greet(name: string): string {
+  const count = 3;
+  return \`Hello, \${name}! (\${count})\`;
+}
+`;
 
 const COLORS = [
   ["--bg", "Background"],
@@ -166,6 +175,14 @@ export function DesignPage() {
           <ProviderMark provider="kiro" size={16} />
           <ProviderMark provider="grok" size={16} />
           <ProviderMark provider="muse" size={16} />
+        </div>
+      </Section>
+
+      <Section title="CodeView">
+        <div className="ds-code">
+          <Suspense fallback={<Spinner />}>
+            <CodeView path="greet.ts" text={SAMPLE_CODE} />
+          </Suspense>
         </div>
       </Section>
 

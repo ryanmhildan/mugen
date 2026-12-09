@@ -5,7 +5,8 @@ copyright: Copyright © 2026 ryanmhildan
 directories:
   output: release
   buildResources: resources
-# Everything is bundled by scripts/build.mjs, so no node_modules are shipped.
+# scripts/build.mjs bundles everything; only node-pty (native, for the
+# Terminal panel) is copied into out/server/node_modules.
 files:
   - package.json
   - out/**

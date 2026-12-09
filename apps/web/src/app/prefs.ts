@@ -29,6 +29,8 @@ export interface Prefs {
   diffColors: "green-red" | "blue-orange";
   /** Snow falling onto the chat bar, in the winter style. */
   snowfall: "on" | "off";
+  /** Width of the side panel (Review, Files, Terminal, Browser), in pixels. */
+  panelWidth: number;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -48,6 +50,7 @@ export const DEFAULT_PREFS: Prefs = {
   diffWrap: false,
   diffColors: "green-red",
   snowfall: "on",
+  panelWidth: 520,
 };
 
 const KEY = "mugen.prefs";

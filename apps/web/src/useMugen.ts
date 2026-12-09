@@ -150,12 +150,21 @@ function reducer(state: State, action: Action): State {
   return state;
 }
 
+/** Messages only the side panel reads. */
+export type PanelMessage = Extract<ServerMessage, { t: "files.list" | "file.content" | "terminal.output" | "terminal.exit" }>;
+export type Listen = (listener: (msg: PanelMessage) => void) => () => void;
+
+const PANEL_MESSAGES = new Set(["files.list", "file.content", "terminal.output", "terminal.exit"]);
+const isPanelMessage = (msg: ServerMessage): msg is PanelMessage => PANEL_MESSAGES.has(msg.t);
+
 export function useMugen() {
   const [state, dispatch] = useReducer(reducer, initial);
   const socket = useRef<WebSocket | null>(null);
   const opened = useRef(new Set<string>());
   // Folder dialogs the server is showing, by request id.
   const dialogs = useRef(new Map<string, (answer: { path: string | null; error?: string }) => void>());
+  // The side panel's own messages: terminal output is too frequent for app state.
+  const listeners = useRef(new Set<(msg: PanelMessage) => void>());
 
   useEffect(() => {
     let stopped = false;
@@ -180,6 +189,10 @@ export function useMugen() {
         if (msg.t === "folder.chosen") {
           dialogs.current.get(msg.requestId)?.({ path: msg.path, ...(msg.error ? { error: msg.error } : {}) });
           dialogs.current.delete(msg.requestId);
+          return;
+        }
+        if (isPanelMessage(msg)) {
+          for (const listener of listeners.current) listener(msg);
           return;
         }
         dispatch({ type: "server", msg });
@@ -236,9 +249,16 @@ export function useMugen() {
     });
   }, []);
 
+  /** Subscribes to the Files and Terminal panels' messages; returns the unsubscribe. */
+  const listen = useCallback((listener: (msg: PanelMessage) => void) => {
+    listeners.current.add(listener);
+    return () => void listeners.current.delete(listener);
+  }, []);
+
   return {
     state,
     send,
+    listen,
     chooseFolder,
     openThread,
     clearError: () => dispatch({ type: "clearError" }),

@@ -7,7 +7,8 @@
 // `--main-only` builds just main.cjs (for `npm run dev`, which uses Vite).
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,12 +49,23 @@ await build({
   platform: "node",
   format: "esm",
   target: "node24",
-  // ws loads these native speed-ups only when they are installed.
-  external: ["bufferutil", "utf-8-validate"],
+  // ws loads these native speed-ups only when they are installed; node-pty
+  // (the Terminal panel) is native and is copied next to the bundle below.
+  external: ["bufferutil", "utf-8-validate", "node-pty"],
   // CommonJS packages inside an ES module bundle still call require().
   banner: { js: "import { createRequire as __mugenRequire } from 'node:module'; const require = __mugenRequire(import.meta.url);" },
   logLevel: "warning",
 });
+
+// node-pty for this platform only: its JavaScript, and the binary from its own
+// build (Linux) or its prebuild (Windows, macOS), without debug symbols. It is
+// N-API, so the same binary runs under Node and Electron.
+const ptyDir = dirname(createRequire(join(root, "apps", "server", "package.json")).resolve("node-pty/package.json"));
+const ptyOut = join(out, "server", "node_modules", "node-pty");
+const noSymbols = (src) => !src.endsWith(".pdb");
+for (const part of ["package.json", "LICENSE", "lib", join("build", "Release"), join("prebuilds", `${process.platform}-${process.arch}`)]) {
+  if (existsSync(join(ptyDir, part))) cpSync(join(ptyDir, part), join(ptyOut, part), { recursive: true, filter: noSymbols });
+}
 
 execSync("npm run build -w @mugen/web", { cwd: root, stdio: "inherit" });
 cpSync(join(root, "apps", "web", "dist"), join(out, "web"), { recursive: true });

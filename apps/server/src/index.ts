@@ -7,7 +7,8 @@ import { ProviderRegistry } from "./providers/registry.ts";
 import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
 import { serveAttachment } from "./attachments.ts";
-import { folderFiles, rankFiles } from "./files.ts";
+import { folderFiles, rankFiles, readFolderFile } from "./files.ts";
+import { TerminalHub } from "./terminal.ts";
 import { agentCommands } from "./commands.ts";
 import { chooseFolderNative } from "./folderDialog.ts";
 import { discardWorktree, listWorktrees, mergeWorktree, repoInfo, unmergedCount } from "./worktree.ts";
@@ -34,6 +35,9 @@ const broadcast = (msg: ServerMessage) => {
 };
 
 const orchestrator = new Orchestrator(broadcast);
+const terminals = new TerminalHub();
+/** A thread's shell in the Terminal panel; it ends with the thread. */
+const threadTerminal = (threadId: string) => `thread:${threadId}`;
 const providers = new ProviderRegistry(broadcast);
 void providers.refresh();
 
@@ -50,7 +54,7 @@ const allWorktrees = () => listWorktrees(worktreeRepos(), orchestrator.listThrea
 const fail = (ws: WebSocket) => (err: unknown) =>
   send(ws, { t: "error", message: err instanceof Error ? err.message : String(err) });
 
-function handle(ws: WebSocket, msg: ClientMessage): void {
+function handle(ws: WebSocket, msg: ClientMessage, viewer: (msg: ServerMessage) => void): void {
   switch (msg.t) {
     case "threads.list":
       return send(ws, { t: "threads", threads: orchestrator.listThreads() });
@@ -66,6 +70,7 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
     case "thread.update":
       return orchestrator.updateThread(msg.threadId, msg);
     case "thread.delete":
+      terminals.close(threadTerminal(msg.threadId));
       void orchestrator
         .deleteThread(msg.threadId)
         .then((note) => note && send(ws, { t: "notice", message: `Thread deleted. ${note}` }), fail(ws));
@@ -80,6 +85,24 @@ function handle(ws: WebSocket, msg: ClientMessage): void {
       return void folderFiles(msg.cwd)
         .then((files) => send(ws, { t: "files", cwd: msg.cwd, query: msg.query, files: rankFiles(files, msg.query) }))
         .catch(() => send(ws, { t: "files", cwd: msg.cwd, query: msg.query, files: [] }));
+    case "files.list":
+      return void folderFiles(msg.cwd)
+        .then((files) => send(ws, { t: "files.list", cwd: msg.cwd, files }))
+        .catch((err: unknown) => send(ws, { t: "files.list", cwd: msg.cwd, files: [], error: err instanceof Error ? err.message : String(err) }));
+    case "file.read":
+      try {
+        return send(ws, { t: "file.content", cwd: msg.cwd, path: msg.path, ...readFolderFile(msg.cwd, msg.path) });
+      } catch (err) {
+        return send(ws, { t: "file.content", cwd: msg.cwd, path: msg.path, text: null, note: err instanceof Error ? err.message : String(err) });
+      }
+    case "terminal.open":
+      return void terminals.open(viewer, msg);
+    case "terminal.input":
+      return terminals.input(msg.terminalId, msg.data);
+    case "terminal.resize":
+      return terminals.resize(msg.terminalId, msg.cols, msg.rows);
+    case "terminal.close":
+      return terminals.close(msg.terminalId);
     case "commands.list":
       return send(ws, { t: "commands", cwd: msg.cwd, commands: agentCommands(msg.cwd) });
     case "folder.info":
@@ -180,14 +203,23 @@ wss.on("connection", (ws, req) => {
     ws.close(1008, "Origin not allowed");
     return;
   }
+  const viewer = (msg: ServerMessage) => send(ws, msg);
+  ws.on("close", () => terminals.detach(viewer));
   ws.on("message", (raw) => {
     try {
-      handle(ws, JSON.parse(String(raw)) as ClientMessage);
+      handle(ws, JSON.parse(String(raw)) as ClientMessage, viewer);
     } catch (err) {
       send(ws, { t: "error", message: err instanceof Error ? err.message : String(err) });
     }
   });
 });
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    terminals.closeAll();
+    process.exit(0);
+  });
+}
 
 http.listen(PORT, HOST, () => {
   console.log(`Mugen server on http://${HOST}:${PORT} (data: ${DATA_DIR})`);

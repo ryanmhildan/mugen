@@ -1336,23 +1336,296 @@ button.chip[aria-pressed="true"] {
   border-color: var(--accent);
 }
 
-/* Changes panel */
-.screen {
-  position: relative;
+/* Side panel: Review, Files, Terminal, Browser beside the chat */
+.split {
+  display: flex;
+  height: 100%;
+  min-height: 0;
 }
-.changes {
+.split > .screen {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.panel {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  /* The chat keeps room to read and type. */
+  max-width: calc(100% - 380px);
+  min-height: 0;
+  border-left: 1px solid var(--border-subtle);
+}
+.panel__resize {
   position: absolute;
-  top: var(--topbar-height);
-  right: 0;
+  top: 0;
   bottom: 0;
-  z-index: 20;
+  left: calc(var(--space-1) * -1);
+  z-index: 2;
+  width: var(--space-2);
+  cursor: col-resize;
+}
+.panel__resize:hover,
+body.resizing .panel__resize {
+  background: linear-gradient(to right, transparent 3px, var(--border-strong) 3px, var(--border-strong) 5px, transparent 5px);
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+/* The page inside a webview or frame would swallow the pointer while resizing. */
+body.resizing .browser__view {
+  pointer-events: none;
+}
+.panel__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--topbar-height);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.panel__tabs {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-x: auto;
+}
+.panel__tab,
+.files__item {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.panel__tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+.panel__tab:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.panel__tab[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+.panel__found {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+.panel__found-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.panel__pane {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  width: min(460px, 100%);
+  overflow: hidden;
+}
+.panel__pane[hidden] {
+  display: none;
+}
+.panel__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Review tab */
+.changes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   overflow-y: auto;
-  border-left: 1px solid var(--border);
-  background: var(--bg);
-  box-shadow: var(--shadow-popover);
+}
+
+/* Files tab */
+.files {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.files__bar,
+.term__bar,
+.browser__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.files__bar .ui-input,
+.browser__bar .ui-input {
+  flex: 1;
+  min-width: 0;
+}
+.files__path,
+.term__cwd {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.files__list {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+}
+.files__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 26px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+.files__item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.files__item svg {
+  flex: none;
+  color: var(--text-faint);
+}
+.files__item--file {
+  padding-left: calc(var(--space-2) + 13px + var(--space-2));
+}
+.files__chevron {
+  transition: transform var(--duration-fast) var(--ease);
+}
+[aria-expanded="true"] > .files__item .files__chevron {
+  transform: rotate(90deg);
+}
+.files__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files__dir {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files__code {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.files__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Terminal tab */
+.term {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.term__note {
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.term__screen {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-2) 0 0 var(--space-3);
+}
+.term__screen .xterm {
+  height: 100%;
+}
+.term__screen .xterm-viewport {
+  background: transparent !important;
+}
+
+/* Browser tab */
+.browser {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.browser__view {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: var(--browser-bg);
+}
+.browser__empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.browser__empty p {
+  max-width: 34ch;
+}
+.browser__hint {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
 }
 .changes__head {
   position: sticky;

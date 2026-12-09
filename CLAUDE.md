@@ -230,6 +230,34 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   (300 KB cap, binary check, path must stay inside the folder); commit is
   `add -A` + `commit`. Mugen never pushes. In a folder without git, the
   Changes panel lists the edits agents made in the thread.
+- Side panel (`SidePanel.tsx`), beside the chat: Review (the Changes panel),
+  Files, Terminal and Browser. It opens from the top bar, `/changes`,
+  `/files`, `/terminal`, `/browser` or Ctrl+` (terminal), stays open on its
+  tab from thread to thread, and its left edge resizes it (`prefs.panelWidth`;
+  the chat keeps at least 380px). Tabs stay mounted once shown. Panel
+  replies (`files.list`, `file.content`, `terminal.*`) skip the reducer:
+  `useMugen().listen` hands them to the tab that asked.
+  - Files: `files.list` (the same list as @-mentions) as a tree
+    (`fileTree.ts`) with a filter; a file is read with `file.read`
+    (`readFolderFile`: realpath must stay in the folder, 1 MB cap, no binary)
+    and shown in `design/CodeView.tsx` (CodeMirror 6, read-only, language
+    from `@codemirror/language-data`, colors from `--code-*` tokens). The
+    editor and xterm are lazy chunks.
+  - Terminal (`terminal.ts`): the user's shell (PowerShell on Windows, the
+    login shell elsewhere) through node-pty, one per thread
+    (`thread:<id>`), at most 12. A shell outlives the page: closing the page
+    only detaches it; reopening sends `terminal.open` again and gets the
+    last 256 KB of output replayed (`replayFor`). It ends with
+    `terminal.close`, its own exit, the thread's deletion or the server.
+    xterm takes its colors from `--term-*` tokens and follows the theme.
+    Local addresses it prints (`localUrls`, `urls.ts`) offer "Open in
+    Browser".
+  - Browser: in the desktop app an Electron `<webview>` in its own session
+    (`persist:mugen-browser`); `main.ts` (`guardWebviews`) strips preload
+    and Node from it, allows only http(s) and opens its new windows in the
+    same view. In a browser tab it is an iframe, which many sites refuse.
+    Typed addresses go through `normalizeUrl` (a port alone means
+    localhost).
 - Worktrees (`worktree.ts`): `thread.create` with `worktree: true` runs
   `git worktree add -b mugen/<first 8 of id> <path> HEAD`, with the path in
   `<MUGEN_HOME>/worktrees/<repo>-<hash>/<short id>`. `thread.worktree` keeps
@@ -257,7 +285,9 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   the web app, `static.ts`) and `MUGEN_SYSTEM_CLAUDE=1`: the installer does not
   ship the SDK's 360 MB Claude Code binary and uses the user's `claude`
   instead. `childEnv()` drops `ELECTRON_RUN_AS_NODE` for agent commands.
-  Server and web are unpacked from the asar (`asarUnpack`); the log is
+  node-pty is left out of the bundle and copied (this platform's binary,
+  without `.pdb` files) into `out/server/node_modules/node-pty`. Server and
+  web are unpacked from the asar (`asarUnpack`); the log is
   `server.log` in Electron's userData. `--dev` loads Vite on 5180 instead.
   Updates (`updates.ts`, electron-updater): the GitHub provider in
   `electron-builder.yml` (`publish`) reads `latest.yml` from the newest
@@ -274,9 +304,10 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   - `src/design/`: the design system. `tokens.css` (colors, type, space,
     radius, motion), `base.css`, `components.css` + `components.tsx`
     (Button, IconButton, Input, Field, Switch, Segmented, Badge, Kbd, Spinner,
-    Popover, MenuItem, Logo, ProviderMark, DiffView). `diff.ts` is the line diff. Catalog page at `#/design`.
+    Popover, MenuItem, Logo, ProviderMark, DiffView; CodeView in its own
+    lazy module). `diff.ts` is the line diff. Catalog page at `#/design`.
   - `src/app/`: workspace screens (Sidebar, Composer, Pickers, Transcript,
-    PermissionCard, ChangesPanel, ImportScreen; `providers.ts` gives provider
+    PermissionCard, ChangesPanel, SidePanel and its tabs, ImportScreen; `providers.ts` gives provider
     names and on/off) and `app.css` for their layout.
   - Settings at `#/settings/<section>` (`Settings.tsx` holds the nav and
     Providers; `SettingsPages.tsx` the rest): General, Appearance, Chat,

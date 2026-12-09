@@ -103,6 +103,8 @@ function createWindow(url: string): void {
       sandbox: true,
       nodeIntegration: false,
       preload: join(app.getAppPath(), "out", "preload.cjs"),
+      // The Browser panel; guarded in guardWebviews.
+      webviewTag: true,
     },
   });
   const origin = new URL(url).origin;
@@ -122,6 +124,33 @@ function createWindow(url: string): void {
   void window.loadURL(url);
 }
 
+/**
+ * The Browser panel's <webview>s only show web pages: no preload, no Node, no
+ * Mugen bridge, their own session (persist:mugen-browser). A page's new windows
+ * open in the same view; anything but http(s) is refused.
+ */
+function guardWebviews(): void {
+  app.on("web-contents-created", (_e, contents) => {
+    contents.on("will-attach-webview", (event, prefs, params) => {
+      delete prefs.preload;
+      prefs.nodeIntegration = false;
+      prefs.nodeIntegrationInSubFrames = false;
+      prefs.contextIsolation = true;
+      prefs.sandbox = true;
+      prefs.webviewTag = false;
+      if (!/^https?:\/\//.test(params.src) || params.partition !== "persist:mugen-browser") event.preventDefault();
+    });
+    if (contents.getType() !== "webview") return;
+    contents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//.test(url)) void contents.loadURL(url);
+      return { action: "deny" };
+    });
+    contents.on("will-navigate", (event, url) => {
+      if (!/^https?:\/\//.test(url)) event.preventDefault();
+    });
+  });
+}
+
 app.on("before-quit", () => {
   quitting = true;
   server?.kill();
@@ -135,6 +164,7 @@ if (!app.requestSingleInstanceLock()) {
     window?.focus();
   });
   app.on("window-all-closed", () => app.quit());
+  guardWebviews();
   app.whenReady().then(async () => {
     setupUpdates(
       () => window?.webContents,

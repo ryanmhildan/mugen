@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, ExternalLink, Globe, RotateCw } from "lucide-react";
+import { IconButton, Input } from "../design/components.tsx";
+import { normalizeUrl } from "./urls.ts";
+
+// A browser beside the chat, mostly for the app an agent is building. In the
+// desktop app it is Electron's <webview> (its own session, no access to
+// Mugen); in a browser tab it falls back to an iframe, which many sites
+// refuse but local dev servers allow.
+
+/** Electron's webview element: only what the tab uses. */
+interface WebviewElement extends HTMLElement {
+  src: string;
+  canGoBack(): boolean;
+  canGoForward(): boolean;
+  goBack(): void;
+  goForward(): void;
+  reload(): void;
+  getURL(): string;
+}
+
+const desktop = () => typeof window !== "undefined" && !!window.mugenDesktop;
+
+export default function BrowserTab(props: { url: string | null; onUrl: (url: string) => void }) {
+  const [address, setAddress] = useState(props.url ?? "");
+  const [nav, setNav] = useState({ back: false, forward: false });
+  const view = useRef<WebviewElement | null>(null);
+  const frame = useRef<HTMLIFrameElement | null>(null);
+  const url = props.url;
+
+  useEffect(() => setAddress(url ?? ""), [url]);
+
+  // Follow the webview's own navigation (links, redirects) in the address bar.
+  useEffect(() => {
+    const el = view.current;
+    if (!el) return;
+    const update = () => {
+      setNav({ back: el.canGoBack(), forward: el.canGoForward() });
+      setAddress(el.getURL());
+    };
+    el.addEventListener("did-navigate", update);
+    el.addEventListener("did-navigate-in-page", update);
+    return () => {
+      el.removeEventListener("did-navigate", update);
+      el.removeEventListener("did-navigate-in-page", update);
+    };
+  }, [url]);
+
+  const go = (e: FormEvent) => {
+    e.preventDefault();
+    const next = normalizeUrl(address);
+    if (next) props.onUrl(next);
+  };
+
+  const reload = () => {
+    if (view.current) view.current.reload();
+    else if (frame.current && url) frame.current.src = url;
+  };
+
+  return (
+    <div className="browser">
+      <form className="browser__bar" onSubmit={go}>
+        {desktop() && (
+          <>
+            <IconButton label="Back" size="sm" disabled={!nav.back} onClick={() => view.current?.goBack()}>
+              <ArrowLeft size={14} />
+            </IconButton>
+            <IconButton label="Forward" size="sm" disabled={!nav.forward} onClick={() => view.current?.goForward()}>
+              <ArrowRight size={14} />
+            </IconButton>
+          </>
+        )}
+        <IconButton label="Reload" size="sm" disabled={!url} onClick={reload}>
+          <RotateCw size={14} />
+        </IconButton>
+        <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="localhost:3000 or an address" aria-label="Address" />
+        <IconButton label="Open in your browser" size="sm" disabled={!url} onClick={() => url && window.open(url, "_blank", "noopener")}>
+          <ExternalLink size={14} />
+        </IconButton>
+      </form>
+      {!url ? (
+        <div className="browser__empty">
+          <Globe size={22} />
+          <p>Type an address, or start a dev server in the Terminal: its local address shows up here to open.</p>
+        </div>
+      ) : desktop() ? (
+        <webview ref={view as never} className="browser__view" src={url} partition="persist:mugen-browser" />
+      ) : (
+        <>
+          <iframe
+            ref={frame}
+            className="browser__view"
+            src={url}
+            title="Browser"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+          />
+          <p className="browser__hint">Outside the desktop app this is a frame: sites that refuse frames stay blank. Open them in your browser instead.</p>
+        </>
+      )}
+    </div>
+  );
+}

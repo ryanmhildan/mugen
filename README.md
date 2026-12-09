@@ -58,10 +58,14 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   branch, so several agents can change the same project without overwriting
   each other. Merge a thread's commits back with one button, and clean up old
   branches in Settings.
+- **Code, terminal and browser beside the chat.** A side panel shows the
+  thread's changes, its files with syntax highlighting, a real shell in the
+  project folder (it keeps running while you switch threads) and a browser
+  for the app the agent is building.
 - **Show, don't describe.** Paste, drop or attach screenshots and other images,
   and every agent sees them. Type `@` to mention a file of the project.
 - **Commands at hand.** Type `/` to switch the access level, open a new
-  thread or the Changes panel, or run Claude Code's own commands and skills.
+  thread or a panel, or run Claude Code's own commands and skills.
 - **Bring your history.** Import Claude Code sessions and continue them as a
   branch. The original session is never changed.
 - **Made to be used all day.** Two styles (Winter, with snow settling on the
@@ -140,6 +144,9 @@ npm run dev
 ```
 
 Open http://localhost:5180, pick a project folder and start a thread.
+
+On Linux, `npm install` compiles the terminal's native module (node-pty), so it
+needs Python, `make` and a C++ compiler (`sudo apt install build-essential python3`).
 
 ### Desktop app
 
@@ -221,6 +228,7 @@ it).
 - [x] v0.4.0 release: `@` mentions, folder picker, Winter and Night styles
 - [x] Slash commands: Mugen's own, and Claude Code's commands and skills
 - [x] v0.5.0 release: slash commands, compaction in the transcript
+- [x] Side panel: review, files, terminal and browser
 - [ ] macOS builds
 - [ ] Remote access with authentication
 

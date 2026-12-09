@@ -130,3 +130,10 @@
 .ds-snow__box {
   margin-top: 0;
 }
+
+.ds-code {
+  height: 140px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}

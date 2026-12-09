@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, ClipboardCheck, Folder, FolderOpen, GitBranch, GitCompare, Info, PanelLeft, Route, TextCursorInput, Trash2, X } from "lucide-react";
+import { Archive, ClipboardCheck, Folder, FolderOpen, FolderTree, GitBranch, GitCompare, Globe, Info, PanelLeft, Route, SquareTerminal, TextCursorInput, Trash2, X } from "lucide-react";
 import {
   DEFAULT_FLOW,
   PERMISSION_MODES,
@@ -15,7 +15,7 @@ import {
   type StoredEvent,
   type Thread,
 } from "@mugen/contracts";
-import { useMugen } from "./useMugen.ts";
+import { useMugen, type Listen } from "./useMugen.ts";
 import { Sidebar } from "./app/Sidebar.tsx";
 import { Composer } from "./app/Composer.tsx";
 import { useDraftImages } from "./app/draftImages.ts";
@@ -25,7 +25,7 @@ import { accessCommands, agentSlashCommands, type SlashCommand } from "./app/sla
 import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials, recentFolders, relativePaths, samePath, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
-import { ChangesPanel } from "./app/ChangesPanel.tsx";
+import { SidePanel, type PanelTab } from "./app/SidePanel.tsx";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Settings.tsx";
 import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
@@ -71,7 +71,9 @@ export function App() {
 type Send = ReturnType<typeof useMugen>["send"];
 
 function Workspace({ settings }: { settings: SettingsSection | null }) {
-  const { state, send, chooseFolder, openThread, clearError, clearNotice, clearCreated } = useMugen();
+  const { state, send, listen, chooseFolder, openThread, clearError, clearNotice, clearCreated } = useMugen();
+  // The side panel stays open, on its tab, from one thread to the next.
+  const [panel, setPanel] = useState<PanelTab | null>(null);
   // Asked again after a reconnect, since a message sent while offline is dropped.
   const askFolder = useCallback(
     (cwd: string) => {
@@ -222,6 +224,9 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             events={state.events[active.id]}
             live={state.live[active.id] ?? ""}
             send={send}
+            listen={listen}
+            panel={panel}
+            onPanel={setPanel}
             connected={state.connected}
             leading={leading}
             git={state.git[active.id]}
@@ -595,6 +600,9 @@ function ThreadScreen(props: {
   events: StoredEvent[] | undefined;
   live: string;
   send: Send;
+  listen: Listen;
+  panel: PanelTab | null;
+  onPanel: (tab: PanelTab | null) => void;
   connected: boolean;
   leading: ReactNode;
   git: GitStatus | undefined;
@@ -608,7 +616,6 @@ function ThreadScreen(props: {
   const prefs = usePrefs();
   const [draft, setDraft] = useState("");
   const attach = useDraftImages();
-  const [changesOpen, setChangesOpen] = useState(false);
   const changed = props.git?.repo ? props.git.files.length : null;
 
   // Keep the change count current: on open and whenever a turn ends.
@@ -625,13 +632,36 @@ function ThreadScreen(props: {
   const researching = flow?.stage === "research" || flow?.stage === "review";
   const claude = thread.provider === "claude" && findModel(thread.model)?.provider === "claude" && !researching;
   const claudeCommands = useAgentCommands(thread.cwd, claude, (cwd) => send({ t: "commands.list", cwd }), props.agentCommands);
-  const toggleChanges = () => {
-    if (!changesOpen) send({ t: "git.status", threadId: thread.id });
-    setChangesOpen(!changesOpen);
+  const { panel, onPanel } = props;
+  /** Opens a tab of the side panel, or closes the panel when that tab is showing. */
+  const togglePanel = (tab: PanelTab) => {
+    if (panel === tab) return onPanel(null);
+    if (tab === "review") send({ t: "git.status", threadId: thread.id });
+    onPanel(tab);
   };
+  const panelCommand = (name: string, tab: PanelTab, what: string): SlashCommand => ({
+    name,
+    description: panel === tab ? `Close the ${what}` : `Open the ${what}`,
+    tag: "Mugen",
+    run: () => togglePanel(tab),
+  });
+  // Ctrl+` opens and closes the terminal, as in code editors.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "`" && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        e.preventDefault();
+        onPanel(panel === "terminal" ? null : "terminal");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panel, onPanel]);
   const commands: SlashCommand[] = [
     { name: "new", description: "Start a new thread", tag: "Mugen", run: props.onNew },
-    { name: "changes", description: changesOpen ? "Close the Changes panel" : "Open the Changes panel", tag: "Mugen", run: toggleChanges },
+    panelCommand("changes", "review", "Changes panel"),
+    panelCommand("files", "files", "Files panel"),
+    panelCommand("terminal", "terminal", "terminal"),
+    panelCommand("browser", "browser", "browser"),
     ...accessCommands((permissionMode) => send({ t: "thread.update", threadId: thread.id, permissionMode })),
     // Claude Code's own; only a session that exists has anything to compact.
     ...(claude && thread.providerSessionId
@@ -641,6 +671,7 @@ function ThreadScreen(props: {
   ];
 
   return (
+    <div className="split">
     <section className="screen">
       <TopBar
         leading={props.leading}
@@ -652,12 +683,21 @@ function ThreadScreen(props: {
           <Button
             size="sm"
             variant="ghost"
-            aria-pressed={changesOpen}
+            aria-pressed={panel === "review"}
             icon={<GitCompare size={14} />}
-            onClick={toggleChanges}
+            onClick={() => togglePanel("review")}
           >
             Changes{changed ? ` · ${changed}` : ""}
           </Button>
+          <IconButton label="Files" aria-pressed={panel === "files"} onClick={() => togglePanel("files")}>
+            <FolderTree size={16} />
+          </IconButton>
+          <IconButton label="Terminal (Ctrl+`)" aria-pressed={panel === "terminal"} onClick={() => togglePanel("terminal")}>
+            <SquareTerminal size={16} />
+          </IconButton>
+          <IconButton label="Browser" aria-pressed={panel === "browser"} onClick={() => togglePanel("browser")}>
+            <Globe size={16} />
+          </IconButton>
           <IconButton
             label={thread.running ? "Stop the thread to archive it" : "Archive thread"}
             disabled={thread.running}
@@ -679,16 +719,6 @@ function ThreadScreen(props: {
         }
       />
       <Transcript threadId={thread.id} events={props.events} live={props.live} running={thread.running} cwd={thread.cwd} />
-      {changesOpen && (
-        <ChangesPanel
-          thread={thread}
-          events={props.events}
-          status={props.git}
-          files={props.gitFiles}
-          send={send}
-          onClose={() => setChangesOpen(false)}
-        />
-      )}
       <Composer
         draft={draft}
         onDraft={setDraft}
@@ -750,6 +780,20 @@ function ThreadScreen(props: {
         }
       />
     </section>
+    {panel && (
+      <SidePanel
+        thread={thread}
+        tab={panel}
+        onTab={onPanel}
+        onClose={() => onPanel(null)}
+        events={props.events}
+        git={props.git}
+        gitFiles={props.gitFiles}
+        send={send}
+        listen={props.listen}
+      />
+    )}
+    </div>
   );
 }
 

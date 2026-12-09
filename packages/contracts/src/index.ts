@@ -392,6 +392,19 @@ export type ClientMessage =
   | { t: "folder.choose"; requestId: string; defaultPath?: string }
   /** Files in a folder whose path matches what was typed after @ in the composer. */
   | { t: "files.search"; cwd: string; query: string }
+  /** Every file of a folder, for the Files panel. */
+  | { t: "files.list"; cwd: string }
+  /** One file's text, read-only, for the Files panel. `path` is relative to `cwd`. */
+  | { t: "file.read"; cwd: string; path: string }
+  /**
+   * The Terminal panel's shell: started in `cwd` if `terminalId` has none,
+   * else joined, with its recent output replayed (marked with `attachId`).
+   * Shells keep running when the page closes; terminal.close ends one.
+   */
+  | { t: "terminal.open"; terminalId: string; attachId: string; cwd: string; cols: number; rows: number }
+  | { t: "terminal.input"; terminalId: string; data: string }
+  | { t: "terminal.resize"; terminalId: string; cols: number; rows: number }
+  | { t: "terminal.close"; terminalId: string }
   /** Claude Code's own slash commands (custom commands and skills) for a folder. */
   | { t: "commands.list"; cwd: string }
   | { t: "turn.send"; threadId: string; text: string; images?: ImageUpload[] }
@@ -461,6 +474,12 @@ export type ServerMessage =
   | { t: "folder.chosen"; requestId: string; path: string | null; error?: string }
   /** Paths relative to `cwd`, with forward slashes, best match first. */
   | { t: "files"; cwd: string; query: string; files: string[] }
+  | { t: "files.list"; cwd: string; files: string[]; error?: string }
+  | { t: "file.content"; cwd: string; path: string; text: string | null; note?: string }
+  /** Output of a shell; `replayFor` marks the recent output sent to one terminal.open. */
+  | { t: "terminal.output"; terminalId: string; data: string; replayFor?: string }
+  /** The shell ended, or could not start (`error`). */
+  | { t: "terminal.exit"; terminalId: string; code: number | null; error?: string }
   | { t: "commands"; cwd: string; commands: AgentCommand[] }
   | { t: "worktrees"; worktrees: MugenWorktree[] }
   /** Something finished that the user should hear about. */

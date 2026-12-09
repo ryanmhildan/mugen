@@ -34,7 +34,7 @@ export function ChangesPanel(props: {
   status: GitStatus | undefined;
   files: Record<string, { diff: FileDiff | null; note?: string }>;
   send: (msg: ClientMessage) => void;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const { thread, status, send } = props;
   const [open, setOpen] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function ChangesPanel(props: {
   };
 
   return (
-    <aside className="changes" aria-label="Changes">
+    <div className="changes" aria-label="Changes">
       <header className="changes__head">
         <GitBranch size={15} />
         <span className="changes__branch">
@@ -62,9 +62,11 @@ export function ChangesPanel(props: {
         <IconButton label="Refresh" size="sm" onClick={() => send({ t: "git.status", threadId: thread.id })}>
           <RefreshCw size={14} />
         </IconButton>
-        <IconButton label="Close changes" size="sm" onClick={props.onClose}>
-          <X size={14} />
-        </IconButton>
+        {props.onClose && (
+          <IconButton label="Close changes" size="sm" onClick={props.onClose}>
+            <X size={14} />
+          </IconButton>
+        )}
       </header>
 
       {!status && (
@@ -152,7 +154,7 @@ export function ChangesPanel(props: {
           ))}
         </>
       )}
-    </aside>
+    </div>
   );
 }
 

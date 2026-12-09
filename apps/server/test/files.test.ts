@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { folderFiles, rankFiles, walkFiles } from "../src/files.ts";
+import { folderFiles, rankFiles, readFolderFile, walkFiles } from "../src/files.ts";
 
 const files = [
   "README.md",
@@ -56,4 +56,21 @@ test("in a repository, git's list leaves out ignored files", async () => {
   // From a subfolder, paths are relative to it.
   assert.deepEqual((await folderFiles(join(dir, "src"))).sort(), ["deep/util.ts", "main.ts"]);
   await assert.rejects(folderFiles(join(dir, "missing")), /not a folder/);
+});
+
+test("readFolderFile shows text files inside the folder only", () => {
+  const root = mkdtempSync(join(tmpdir(), "mugen-view-"));
+  const dir = join(root, "project");
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(join(dir, "src", "a.ts"), "export const a = 1;\n");
+  writeFileSync(join(dir, "..notes"), "dots in the name\n");
+  writeFileSync(join(dir, "logo.bin"), Buffer.from([1, 0, 2]));
+  writeFileSync(join(root, "secret.txt"), "outside\n");
+  assert.deepEqual(readFolderFile(dir, "src/a.ts"), { text: "export const a = 1;\n" });
+  assert.deepEqual(readFolderFile(dir, "..notes"), { text: "dots in the name\n" });
+  assert.equal(readFolderFile(dir, "logo.bin").text, null);
+  assert.equal(readFolderFile(dir, "src").text, null);
+  assert.equal(readFolderFile(dir, "gone.ts").note, "This file no longer exists.");
+  assert.throws(() => readFolderFile(dir, "../secret.txt"), /outside/);
+  assert.throws(() => readFolderFile(dir, join(root, "secret.txt")), /outside/);
 });

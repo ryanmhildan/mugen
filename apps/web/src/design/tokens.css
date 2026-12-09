@@ -77,6 +77,31 @@
   --diff-del-bg: rgb(240 106 95 / 0.12);
   --diff-del-text: #f4a3a1;
 
+  /* Code (Files panel) */
+  --code-keyword: #c4a7ff;
+  --code-string: #9fdcb4;
+  --code-number: #f2c48d;
+  --code-comment: #6f6f6f;
+  --code-function: #8cc4ff;
+  --code-type: #7fd6d1;
+  --code-property: #e8e8e8;
+  --code-invalid: #f4a3a1;
+  --code-selection: rgb(255 255 255 / 0.12);
+  /* Behind a page in the Browser panel until it paints, as in a browser. */
+  --browser-bg: #ffffff;
+
+  /* Terminal (ANSI colors) */
+  --term-black: #1c1c1c;
+  --term-red: #f0827a;
+  --term-green: #8fdcaf;
+  --term-yellow: #f2c48d;
+  --term-blue: #8cc4ff;
+  --term-magenta: #c4a7ff;
+  --term-cyan: #7fd6d1;
+  --term-white: #d4d4d4;
+  --term-bright-black: #6f6f6f;
+  --term-bright-white: #ffffff;
+
   /* Provider marks */
   --brand-claude: #d97757;
   --brand-gemini: #4c8df6;
@@ -211,6 +236,27 @@
   --diff-add-text: #1f6b42;
   --diff-del-bg: rgb(209 75 64 / 0.1);
   --diff-del-text: #a1322a;
+
+  --code-keyword: #6a3fc9;
+  --code-string: #1f6b42;
+  --code-number: #9a5b12;
+  --code-comment: #8a8a8a;
+  --code-function: #1d5fb0;
+  --code-type: #0f6d68;
+  --code-property: #1f1f1f;
+  --code-invalid: #a1322a;
+  --code-selection: rgb(0 0 0 / 0.1);
+
+  --term-black: #1f1f1f;
+  --term-red: #b3362c;
+  --term-green: #1f6b42;
+  --term-yellow: #8a5a10;
+  --term-blue: #1d5fb0;
+  --term-magenta: #6a3fc9;
+  --term-cyan: #0f6d68;
+  --term-white: #6f6f6f;
+  --term-bright-black: #8a8a8a;
+  --term-bright-white: #1f1f1f;
 
   --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.12), 0 0 0 1px var(--border);
   --shadow-composer: 0 8px 24px rgb(0 0 0 / 0.08);

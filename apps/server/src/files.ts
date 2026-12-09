@@ -1,5 +1,5 @@
-import { readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { git } from "./git.ts";
 
 // The files of a thread's folder, for @-mentions in the composer. In a git
@@ -92,4 +92,29 @@ export function rankFiles(files: string[], query: string, limit = 20): string[] 
     (a, b) => a.score - b.score || depth(a.path) - depth(b.path) || a.path.length - b.path.length || a.path.localeCompare(b.path),
   );
   return scored.slice(0, limit).map((s) => s.path);
+}
+
+/** The largest file the Files panel shows. */
+export const MAX_VIEW_BYTES = 1_000_000;
+
+/**
+ * A file of the folder as text, for the Files panel: only inside `cwd`
+ * (links that lead out of it included), not too large and not binary.
+ */
+export function readFolderFile(cwd: string, path: string): { text: string | null; note?: string } {
+  const root = realpathSync.native(cwd);
+  let full: string;
+  try {
+    full = realpathSync.native(resolve(cwd, path));
+  } catch {
+    return { text: null, note: "This file no longer exists." };
+  }
+  const rel = relative(root, full);
+  if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error("That file is outside the thread's folder.");
+  const stat = statSync(full);
+  if (!stat.isFile()) return { text: null, note: "Not a file." };
+  if (stat.size > MAX_VIEW_BYTES) return { text: null, note: "This file is too large to show here." };
+  const text = readFileSync(full, "utf8");
+  if (text.includes("\0")) return { text: null, note: "Binary file." };
+  return { text };
 }
