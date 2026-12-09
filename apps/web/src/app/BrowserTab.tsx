@@ -84,7 +84,9 @@ export default function BrowserTab(props: { url: string | null; onUrl: (url: str
           <p>Type an address, or start a dev server in the Terminal: its local address shows up here to open.</p>
         </div>
       ) : desktop() ? (
-        <webview ref={view as never} className="browser__view" src={url} partition="persist:mugen-browser" />
+        // allowpopups lets a page's new windows reach main.ts, which opens them
+        // here. React writes it only as a string on this element.
+        <webview ref={view as never} className="browser__view" src={url} partition="persist:mugen-browser" {...{ allowpopups: "" as unknown as boolean }} />
       ) : (
         <>
           <iframe
