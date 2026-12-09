@@ -229,7 +229,8 @@ it).
 - [x] v0.4.0 release: `@` mentions, folder picker, Winter and Night styles
 - [x] Slash commands: Mugen's own, and Claude Code's commands and skills
 - [x] v0.5.0 release: slash commands, compaction in the transcript
-- [x] Side panel: review, files, terminal and browser
+- [x] Side panel: review, files, terminals and browsers
+- [x] v0.6.0 release: side panel, Kiro, Grok Build and Muse Code
 - [ ] macOS builds
 - [ ] Remote access with authentication
 
