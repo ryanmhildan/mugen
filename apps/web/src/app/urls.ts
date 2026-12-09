@@ -4,7 +4,7 @@
 export function normalizeUrl(input: string): string | null {
   const text = input.trim();
   if (!text) return null;
-  if (/^\d{2,5}$/.test(text)) return `http://localhost:${text}`;
+  if (/^\d{2,5}([/?#].*)?$/.test(text)) return `http://localhost:${text}`;
   if (/^https?:\/\//i.test(text)) return text;
   if (/^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?(\/|$)/i.test(text)) return `http://${text.replace(/^0\.0\.0\.0/, "localhost")}`;
   if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$)/.test(text)) return `https://${text}`;

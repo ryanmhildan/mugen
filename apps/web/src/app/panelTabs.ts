@@ -1,0 +1,119 @@
+// The side panel's open tabs, one list per thread, like a browser's tab strip:
+// Review and Files appear once, terminals and browsers as many times as the
+// user adds them. Saved in localStorage so a reload finds the same tabs (and
+// the terminals, which keep running on the server).
+
+export type PanelKind = "review" | "files" | "terminal" | "browser";
+
+export interface PanelTab {
+  id: string;
+  kind: PanelKind;
+  /** Terminal 1, Terminal 2, ...; also names the shell on the server. */
+  n: number;
+  /** A browser tab's address. */
+  url?: string;
+  /** A browser tab's page title. */
+  title?: string;
+}
+
+export interface PanelState {
+  tabs: PanelTab[];
+  active: string | null;
+}
+
+/** Kinds that open once per thread; the others can be added again and again. */
+export const SINGLE_KINDS: ReadonlySet<PanelKind> = new Set(["review", "files"]);
+
+export const EMPTY_PANEL: PanelState = { tabs: [], active: null };
+
+export const activeTab = (state: PanelState): PanelTab | undefined => state.tabs.find((t) => t.id === state.active);
+
+/** Adds a tab of `kind` and shows it. Review and Files are shown again instead of added twice. */
+export function addTab(state: PanelState, kind: PanelKind, extra: { url?: string } = {}): PanelState {
+  if (SINGLE_KINDS.has(kind)) {
+    const open = state.tabs.find((t) => t.kind === kind);
+    if (open) return { ...state, active: open.id };
+  }
+  const n = Math.max(0, ...state.tabs.filter((t) => t.kind === kind).map((t) => t.n)) + 1;
+  const tab: PanelTab = { id: `${kind}-${n}`, kind, n, ...(extra.url ? { url: extra.url } : {}) };
+  return { tabs: [...state.tabs, tab], active: tab.id };
+}
+
+/** Shows the first tab of `kind`, or adds one when there is none. */
+export function showKind(state: PanelState, kind: PanelKind): PanelState {
+  const open = state.tabs.find((t) => t.kind === kind);
+  return open ? { ...state, active: open.id } : addTab(state, kind);
+}
+
+/** Removes a tab; the one beside it (the next, else the previous) is shown. */
+export function closeTab(state: PanelState, id: string): PanelState {
+  const at = state.tabs.findIndex((t) => t.id === id);
+  if (at < 0) return state;
+  const tabs = state.tabs.filter((t) => t.id !== id);
+  const active = state.active !== id ? state.active : (tabs[at] ?? tabs[at - 1])?.id ?? null;
+  return { tabs, active };
+}
+
+export function updateTab(state: PanelState, id: string, patch: Partial<Pick<PanelTab, "url" | "title">>): PanelState {
+  return { ...state, tabs: state.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) };
+}
+
+/** Opens an address: in a browser tab with nothing loaded yet, else in a new one. */
+export function openUrl(state: PanelState, url: string): PanelState {
+  const blank = state.tabs.find((t) => t.kind === "browser" && !t.url);
+  if (blank) return { ...updateTab(state, blank.id, { url }), active: blank.id };
+  return addTab(state, "browser", { url });
+}
+
+/** The shell on the server behind a terminal tab; all of a thread's start with `thread:<id>:`. */
+export const terminalIdFor = (threadId: string, tab: PanelTab) => `thread:${threadId}:${tab.n}`;
+
+export function tabLabel(tab: PanelTab): string {
+  switch (tab.kind) {
+    case "review":
+      return "Review";
+    case "files":
+      return "Files";
+    case "terminal":
+      return `Terminal ${tab.n}`;
+    case "browser":
+      return tab.title || hostOf(tab.url) || "New tab";
+  }
+}
+
+function hostOf(url: string | undefined): string {
+  if (!url) return "";
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+const KINDS: ReadonlySet<string> = new Set(["review", "files", "terminal", "browser"]);
+
+/** A saved state, checked: anything malformed is dropped rather than trusted. */
+export function parsePanel(raw: string | null): PanelState {
+  try {
+    const value = JSON.parse(raw ?? "") as Partial<PanelState>;
+    const tabs = (Array.isArray(value.tabs) ? value.tabs : []).filter(
+      (t): t is PanelTab =>
+        !!t && typeof t.id === "string" && KINDS.has(t.kind) && Number.isInteger(t.n) && t.n > 0 && (t.url === undefined || typeof t.url === "string"),
+    );
+    const active = tabs.some((t) => t.id === value.active) ? (value.active as string) : (tabs[0]?.id ?? null);
+    return { tabs, active };
+  } catch {
+    return EMPTY_PANEL;
+  }
+}
+
+const storageKey = (threadId: string) => `mugen.panel.${threadId}`;
+
+export function loadPanel(threadId: string): PanelState {
+  return parsePanel(localStorage.getItem(storageKey(threadId)));
+}
+
+export function savePanel(threadId: string, state: PanelState): void {
+  if (state.tabs.length) localStorage.setItem(storageKey(threadId), JSON.stringify(state));
+  else localStorage.removeItem(storageKey(threadId));
+}

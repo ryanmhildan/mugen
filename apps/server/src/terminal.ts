@@ -74,6 +74,11 @@ export class TerminalHub {
         rows: clamp(msg.rows, 5, 200),
         cwd: msg.cwd,
         env: { ...(childEnv() as Record<string, string>), TERM: "xterm-256color", COLORTERM: "truecolor" },
+        // Windows: the conpty.dll node-pty ships. Without it kill() forks a
+        // helper and reads its first IPC message, which under `node --watch`
+        // is a watch message, so the server crashed when a tab was closed.
+        // With it, closing the console also ends what the shell started.
+        ...(process.platform === "win32" ? { useConptyDll: true } : {}),
       });
       const entry: Shell = { pty: proc, replay: "", viewers: new Set([viewer]) };
       this.shells.set(terminalId, entry);
@@ -116,6 +121,11 @@ export class TerminalHub {
     } catch {
       // Already gone.
     }
+  }
+
+  /** Ends every shell whose id starts with `prefix` (a thread's, when it is deleted). */
+  closeWhere(prefix: string): void {
+    for (const id of [...this.shells.keys()]) if (id.startsWith(prefix)) this.close(id);
   }
 
   /** A page went away: its shells keep running for the next page. */

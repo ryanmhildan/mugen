@@ -1394,20 +1394,25 @@ body.resizing .browser__view {
   min-width: 0;
   overflow-x: auto;
 }
-.panel__tab,
+.panel__tab-main,
+.panel__tab-close,
+.panel__empty-action,
 .files__item {
   border: 0;
   background: none;
   font: inherit;
   cursor: pointer;
 }
+.panel__tabs {
+  flex: 0 1 auto;
+  scrollbar-width: none;
+}
 .panel__tab {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1);
+  max-width: 180px;
   height: 28px;
-  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -1417,11 +1422,72 @@ body.resizing .browser__view {
   background: var(--surface-hover);
   color: var(--text);
 }
-.panel__tab[aria-selected="true"] {
+.panel__tab[data-selected="true"] {
   background: var(--surface);
   color: var(--text);
 }
-.panel__found {
+.panel__tab-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  color: inherit;
+}
+.panel__tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel__tab-close {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  opacity: 0;
+}
+.panel__tab:hover .panel__tab-close,
+.panel__tab[data-selected="true"] .panel__tab-close,
+.panel__tab-close:focus-visible {
+  opacity: 1;
+}
+.panel__tab-close:hover {
+  background: var(--surface-active);
+  color: var(--text);
+}
+.panel__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  height: 100%;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.panel__empty-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: var(--space-2);
+}
+.panel__empty-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
+.panel__empty-action:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.term__found {
   display: flex;
   flex: none;
   align-items: center;
@@ -1431,7 +1497,7 @@ body.resizing .browser__view {
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
-.panel__found-url {
+.term__found-url {
   flex: 1;
   min-width: 0;
   overflow: hidden;

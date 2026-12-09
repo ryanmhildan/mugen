@@ -230,11 +230,17 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   (300 KB cap, binary check, path must stay inside the folder); commit is
   `add -A` + `commit`. Mugen never pushes. In a folder without git, the
   Changes panel lists the edits agents made in the thread.
-- Side panel (`SidePanel.tsx`), beside the chat: Review (the Changes panel),
-  Files, Terminal and Browser. It opens from the top bar, `/changes`,
-  `/files`, `/terminal`, `/browser` or Ctrl+` (terminal), stays open on its
-  tab from thread to thread, and its left edge resizes it (`prefs.panelWidth`;
-  the chat keeps at least 380px). Tabs stay mounted once shown. Panel
+- Side panel (`SidePanel.tsx`), beside the chat: a strip of open tabs, like
+  a browser's. Review (the Changes panel) and Files open once; terminals and
+  browsers as often as the + menu adds them (Ctrl+Shift+` or
+  `/new-terminal`, `/new-browser`). Each thread keeps its own tabs
+  (`panelTabs.ts`: `addTab`, `showKind`, `closeTab`, `openUrl`; saved in
+  localStorage as `mugen.panel.<threadId>`, checked by `parsePanel`). The top
+  bar buttons, `/changes`, `/files`, `/terminal`, `/browser` and Ctrl+` show
+  the first tab of a kind (adding one if needed) or close the panel when it
+  is showing. Whether the panel is open carries from thread to thread; its
+  left edge resizes it (`prefs.panelWidth`; the chat keeps at least 380px).
+  Tabs stay mounted once shown; closing the last tab closes the panel. Panel
   replies (`files.list`, `file.content`, `terminal.*`) skip the reducer:
   `useMugen().listen` hands them to the tab that asked.
   - Files: `files.list` (the same list as @-mentions) as a tree
@@ -244,20 +250,26 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     from `@codemirror/language-data`, colors from `--code-*` tokens). The
     editor and xterm are lazy chunks.
   - Terminal (`terminal.ts`): the user's shell (PowerShell on Windows, the
-    login shell elsewhere) through node-pty, one per thread
-    (`thread:<id>`), at most 12. A shell outlives the page: closing the page
+    login shell elsewhere) through node-pty, one per terminal tab
+    (`thread:<id>:<n>`), at most 12. On Windows it uses node-pty's
+    `conpty.dll` (`useConptyDll`): the default route's `kill()` forks a
+    helper whose IPC answer `node --watch` garbles, which crashed the dev
+    server. A shell outlives the page: closing the page
     only detaches it; reopening sends `terminal.open` again and gets the
-    last 256 KB of output replayed (`replayFor`). It ends with
-    `terminal.close`, its own exit, the thread's deletion or the server.
+    last 256 KB of output replayed (`replayFor`). It ends when its tab is
+    closed (`terminal.close`), on its own exit, with the thread
+    (`closeWhere("thread:<id>:")`) or with the server.
     xterm takes its colors from `--term-*` tokens and follows the theme.
     Local addresses it prints (`localUrls`, `urls.ts`) offer "Open in
-    Browser".
+    Browser", which fills an empty browser tab or adds one.
   - Browser: in the desktop app an Electron `<webview>` in its own session
     (`persist:mugen-browser`); `main.ts` (`guardWebviews`) strips preload
     and Node from it, allows only http(s) and opens its new windows in the
     same view. In a browser tab it is an iframe, which many sites refuse.
-    Typed addresses go through `normalizeUrl` (a port alone means
-    localhost).
+    Typed addresses go through `normalizeUrl` (a port alone, or with a
+    path, means localhost). The tab keeps the typed address and takes the
+    page's title as its name; the webview needs `allowpopups` for new
+    windows to reach `guardWebviews`.
 - Worktrees (`worktree.ts`): `thread.create` with `worktree: true` runs
   `git worktree add -b mugen/<first 8 of id> <path> HEAD`, with the path in
   `<MUGEN_HOME>/worktrees/<repo>-<hash>/<short id>`. `thread.worktree` keeps

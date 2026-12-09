@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { RotateCcw, X } from "lucide-react";
+import { Globe, RotateCcw, X } from "lucide-react";
 import type { ClientMessage } from "@mugen/contracts";
 import { Button, IconButton } from "../design/components.tsx";
 import type { Listen } from "../useMugen.ts";
@@ -46,7 +46,8 @@ export default function TerminalTab(props: {
   active: boolean;
   send: (msg: ClientMessage) => void;
   listen: Listen;
-  onUrl: (url: string) => void;
+  /** Opens an address the shell printed in a browser tab. */
+  onOpenUrl: (url: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
@@ -55,8 +56,8 @@ export default function TerminalTab(props: {
   const [run, setRun] = useState(0);
   const [ended, setEnded] = useState<{ code: number | null; error?: string } | null>(null);
   const { terminalId, cwd, send, listen } = props;
-  const onUrl = useRef(props.onUrl);
-  onUrl.current = props.onUrl;
+  // The last local address the shell printed (a dev server's), offered for the browser.
+  const [found, setFound] = useState<string | null>(null);
 
   useEffect(() => {
     if (!host.current) return;
@@ -86,7 +87,8 @@ export default function TerminalTab(props: {
       if (msg.t === "terminal.output") {
         if (msg.replayFor && msg.replayFor !== attachId) return;
         t.write(msg.data);
-        for (const url of localUrls(msg.data)) onUrl.current(url);
+        const urls = localUrls(msg.data);
+        if (urls.length) setFound(urls.at(-1)!);
       } else if (msg.t === "terminal.exit") {
         setEnded({ code: msg.code, ...(msg.error ? { error: msg.error } : {}) });
       }
@@ -155,6 +157,18 @@ export default function TerminalTab(props: {
           </IconButton>
         )}
       </div>
+      {found && (
+        <div className="term__found">
+          <Globe size={13} />
+          <span className="term__found-url">{found}</span>
+          <Button size="sm" onClick={() => props.onOpenUrl(found)}>
+            Open in Browser
+          </Button>
+          <IconButton label="Dismiss" size="sm" onClick={() => setFound(null)}>
+            <X size={13} />
+          </IconButton>
+        </div>
+      )}
       {ended && (
         <p className="term__note">
           {ended.error ?? (ended.code === null ? "The shell ended." : `The shell ended (exit code ${ended.code}).`)}

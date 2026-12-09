@@ -25,7 +25,8 @@ import { accessCommands, agentSlashCommands, type SlashCommand } from "./app/sla
 import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials, recentFolders, relativePaths, samePath, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
-import { SidePanel, type PanelTab } from "./app/SidePanel.tsx";
+import { SidePanel } from "./app/SidePanel.tsx";
+import { activeTab, addTab, loadPanel, savePanel, showKind, type PanelKind, type PanelState } from "./app/panelTabs.ts";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Settings.tsx";
 import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
@@ -72,8 +73,8 @@ type Send = ReturnType<typeof useMugen>["send"];
 
 function Workspace({ settings }: { settings: SettingsSection | null }) {
   const { state, send, listen, chooseFolder, openThread, clearError, clearNotice, clearCreated } = useMugen();
-  // The side panel stays open, on its tab, from one thread to the next.
-  const [panel, setPanel] = useState<PanelTab | null>(null);
+  // The side panel stays open from one thread to the next; its tabs belong to each thread.
+  const [panelOpen, setPanelOpen] = useState(false);
   // Asked again after a reconnect, since a message sent while offline is dropped.
   const askFolder = useCallback(
     (cwd: string) => {
@@ -225,8 +226,8 @@ function Workspace({ settings }: { settings: SettingsSection | null }) {
             live={state.live[active.id] ?? ""}
             send={send}
             listen={listen}
-            panel={panel}
-            onPanel={setPanel}
+            panelOpen={panelOpen}
+            onPanelOpen={setPanelOpen}
             connected={state.connected}
             leading={leading}
             git={state.git[active.id]}
@@ -601,8 +602,8 @@ function ThreadScreen(props: {
   live: string;
   send: Send;
   listen: Listen;
-  panel: PanelTab | null;
-  onPanel: (tab: PanelTab | null) => void;
+  panelOpen: boolean;
+  onPanelOpen: (open: boolean) => void;
   connected: boolean;
   leading: ReactNode;
   git: GitStatus | undefined;
@@ -632,36 +633,59 @@ function ThreadScreen(props: {
   const researching = flow?.stage === "research" || flow?.stage === "review";
   const claude = thread.provider === "claude" && findModel(thread.model)?.provider === "claude" && !researching;
   const claudeCommands = useAgentCommands(thread.cwd, claude, (cwd) => send({ t: "commands.list", cwd }), props.agentCommands);
-  const { panel, onPanel } = props;
-  /** Opens a tab of the side panel, or closes the panel when that tab is showing. */
-  const togglePanel = (tab: PanelTab) => {
-    if (panel === tab) return onPanel(null);
-    if (tab === "review") send({ t: "git.status", threadId: thread.id });
-    onPanel(tab);
+  const { panelOpen, onPanelOpen } = props;
+  // The thread's panel tabs, saved per thread (ThreadScreen is keyed by thread).
+  const [tabs, setTabsState] = useState<PanelState>(() => loadPanel(thread.id));
+  const setTabs = useCallback(
+    (update: (state: PanelState) => PanelState) =>
+      setTabsState((state) => {
+        const next = update(state);
+        savePanel(thread.id, next);
+        return next;
+      }),
+    [thread.id],
+  );
+  /** The kind of tab showing, when the panel is open. */
+  const showing = panelOpen ? activeTab(tabs)?.kind : undefined;
+  /** Shows a kind of tab (adding one if the thread has none), or closes the panel when it is showing. */
+  const togglePanel = (kind: PanelKind) => {
+    if (showing === kind) return onPanelOpen(false);
+    if (kind === "review") send({ t: "git.status", threadId: thread.id });
+    setTabs((s) => showKind(s, kind));
+    onPanelOpen(true);
   };
-  const panelCommand = (name: string, tab: PanelTab, what: string): SlashCommand => ({
+  const newTab = (kind: PanelKind) => {
+    setTabs((s) => addTab(s, kind));
+    onPanelOpen(true);
+  };
+  const panelCommand = (name: string, kind: PanelKind, what: string): SlashCommand => ({
     name,
-    description: panel === tab ? `Close the ${what}` : `Open the ${what}`,
+    description: showing === kind ? `Close the ${what}` : `Open the ${what}`,
     tag: "Mugen",
-    run: () => togglePanel(tab),
+    run: () => togglePanel(kind),
   });
-  // Ctrl+` opens and closes the terminal, as in code editors.
+  // Ctrl+` shows and hides the terminal, Ctrl+Shift+` opens another, as in code editors.
+  const keys = useRef({ togglePanel, newTab });
+  keys.current = { togglePanel, newTab };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "`" && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (e.code === "Backquote" && (e.ctrlKey || e.metaKey) && !e.altKey) {
         e.preventDefault();
-        onPanel(panel === "terminal" ? null : "terminal");
+        if (e.shiftKey) keys.current.newTab("terminal");
+        else keys.current.togglePanel("terminal");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panel, onPanel]);
+  }, []);
   const commands: SlashCommand[] = [
     { name: "new", description: "Start a new thread", tag: "Mugen", run: props.onNew },
     panelCommand("changes", "review", "Changes panel"),
     panelCommand("files", "files", "Files panel"),
     panelCommand("terminal", "terminal", "terminal"),
+    { name: "new-terminal", description: "Open another terminal", tag: "Mugen", run: () => newTab("terminal") },
     panelCommand("browser", "browser", "browser"),
+    { name: "new-browser", description: "Open another browser tab", tag: "Mugen", run: () => newTab("browser") },
     ...accessCommands((permissionMode) => send({ t: "thread.update", threadId: thread.id, permissionMode })),
     // Claude Code's own; only a session that exists has anything to compact.
     ...(claude && thread.providerSessionId
@@ -683,19 +707,19 @@ function ThreadScreen(props: {
           <Button
             size="sm"
             variant="ghost"
-            aria-pressed={panel === "review"}
+            aria-pressed={showing === "review"}
             icon={<GitCompare size={14} />}
             onClick={() => togglePanel("review")}
           >
             Changes{changed ? ` · ${changed}` : ""}
           </Button>
-          <IconButton label="Files" aria-pressed={panel === "files"} onClick={() => togglePanel("files")}>
+          <IconButton label="Files" aria-pressed={showing === "files"} onClick={() => togglePanel("files")}>
             <FolderTree size={16} />
           </IconButton>
-          <IconButton label="Terminal (Ctrl+`)" aria-pressed={panel === "terminal"} onClick={() => togglePanel("terminal")}>
+          <IconButton label="Terminal (Ctrl+`)" aria-pressed={showing === "terminal"} onClick={() => togglePanel("terminal")}>
             <SquareTerminal size={16} />
           </IconButton>
-          <IconButton label="Browser" aria-pressed={panel === "browser"} onClick={() => togglePanel("browser")}>
+          <IconButton label="Browser" aria-pressed={showing === "browser"} onClick={() => togglePanel("browser")}>
             <Globe size={16} />
           </IconButton>
           <IconButton
@@ -710,6 +734,7 @@ function ThreadScreen(props: {
             onClick={() => {
               if (!prefs.confirmDelete || confirm(`Delete "${thread.title}"? Its history in Mugen is removed.`)) {
                 send({ t: "thread.delete", threadId: thread.id });
+                savePanel(thread.id, { tabs: [], active: null });
               }
             }}
           >
@@ -780,12 +805,12 @@ function ThreadScreen(props: {
         }
       />
     </section>
-    {panel && (
+    {panelOpen && (
       <SidePanel
         thread={thread}
-        tab={panel}
-        onTab={onPanel}
-        onClose={() => onPanel(null)}
+        state={tabs}
+        onState={setTabs}
+        onClose={() => onPanelOpen(false)}
         events={props.events}
         git={props.git}
         gitFiles={props.gitFiles}

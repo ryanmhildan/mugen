@@ -58,10 +58,11 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   branch, so several agents can change the same project without overwriting
   each other. Merge a thread's commits back with one button, and clean up old
   branches in Settings.
-- **Code, terminal and browser beside the chat.** A side panel shows the
-  thread's changes, its files with syntax highlighting, a real shell in the
-  project folder (it keeps running while you switch threads) and a browser
-  for the app the agent is building.
+- **Code, terminals and browsers beside the chat.** A side panel with tabs:
+  the thread's changes, its files with syntax highlighting, as many real
+  shells in the project folder as you need (they keep running while you
+  switch threads) and as many browser tabs, for the app the agent is
+  building. Press + to add one, as in a browser.
 - **Show, don't describe.** Paste, drop or attach screenshots and other images,
   and every agent sees them. Type `@` to mention a file of the project.
 - **Commands at hand.** Type `/` to switch the access level, open a new

@@ -21,12 +21,21 @@ interface WebviewElement extends HTMLElement {
 
 const desktop = () => typeof window !== "undefined" && !!window.mugenDesktop;
 
-export default function BrowserTab(props: { url: string | null; onUrl: (url: string) => void }) {
+export default function BrowserTab(props: {
+  url: string | null;
+  /** An address typed in the bar (the tab keeps it); the page's own navigation stays in the view. */
+  onUrl: (url: string) => void;
+  /** The page's title, for the tab. */
+  onTitle: (title: string) => void;
+}) {
   const [address, setAddress] = useState(props.url ?? "");
   const [nav, setNav] = useState({ back: false, forward: false });
   const view = useRef<WebviewElement | null>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
   const url = props.url;
+
+  const onTitle = useRef(props.onTitle);
+  onTitle.current = props.onTitle;
 
   useEffect(() => setAddress(url ?? ""), [url]);
 
@@ -38,11 +47,14 @@ export default function BrowserTab(props: { url: string | null; onUrl: (url: str
       setNav({ back: el.canGoBack(), forward: el.canGoForward() });
       setAddress(el.getURL());
     };
+    const title = (e: Event) => onTitle.current((e as Event & { title: string }).title);
     el.addEventListener("did-navigate", update);
     el.addEventListener("did-navigate-in-page", update);
+    el.addEventListener("page-title-updated", title);
     return () => {
       el.removeEventListener("did-navigate", update);
       el.removeEventListener("did-navigate-in-page", update);
+      el.removeEventListener("page-title-updated", title);
     };
   }, [url]);
 
@@ -91,6 +103,15 @@ export default function BrowserTab(props: { url: string | null; onUrl: (url: str
         <>
           <iframe
             ref={frame}
+            onLoad={() => {
+              try {
+                // Readable only for pages of Mugen's own origin; others keep the host as the name.
+                const title = frame.current?.contentDocument?.title;
+                if (title) onTitle.current(title);
+              } catch {
+                // Another origin.
+              }
+            }}
             className="browser__view"
             src={url}
             title="Browser"

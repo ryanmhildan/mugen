@@ -36,8 +36,6 @@ const broadcast = (msg: ServerMessage) => {
 
 const orchestrator = new Orchestrator(broadcast);
 const terminals = new TerminalHub();
-/** A thread's shell in the Terminal panel; it ends with the thread. */
-const threadTerminal = (threadId: string) => `thread:${threadId}`;
 const providers = new ProviderRegistry(broadcast);
 void providers.refresh();
 
@@ -70,7 +68,8 @@ function handle(ws: WebSocket, msg: ClientMessage, viewer: (msg: ServerMessage) 
     case "thread.update":
       return orchestrator.updateThread(msg.threadId, msg);
     case "thread.delete":
-      terminals.close(threadTerminal(msg.threadId));
+      // A thread's shells (`thread:<id>:<n>`, see the web's panelTabs.ts) end with it.
+      terminals.closeWhere(`thread:${msg.threadId}:`);
       void orchestrator
         .deleteThread(msg.threadId)
         .then((note) => note && send(ws, { t: "notice", message: `Thread deleted. ${note}` }), fail(ws));

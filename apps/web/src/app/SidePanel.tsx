@@ -1,35 +1,48 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
-import { FolderTree, GitCompare, Globe, SquareTerminal, X } from "lucide-react";
+import { FolderTree, GitCompare, Globe, Plus, SquareTerminal, X } from "lucide-react";
 import type { ClientMessage, FileDiff, GitStatus, StoredEvent, Thread } from "@mugen/contracts";
-import { Button, IconButton, Spinner } from "../design/components.tsx";
+import { IconButton, Kbd, MenuItem, Popover, Spinner } from "../design/components.tsx";
 import type { Listen } from "../useMugen.ts";
 import { ChangesPanel } from "./ChangesPanel.tsx";
 import { getPrefs, setPrefs, usePrefs } from "./prefs.ts";
+import {
+  addTab,
+  closeTab,
+  openUrl,
+  tabLabel,
+  terminalIdFor,
+  updateTab,
+  type PanelKind,
+  type PanelState,
+  type PanelTab,
+} from "./panelTabs.ts";
 
 const FilesTab = lazy(() => import("./FilesTab.tsx"));
 const TerminalTab = lazy(() => import("./TerminalTab.tsx"));
 const BrowserTab = lazy(() => import("./BrowserTab.tsx"));
 
-export type PanelTab = "review" | "files" | "terminal" | "browser";
+export const KIND_ICONS: Record<PanelKind, (size: number) => ReactNode> = {
+  review: (s) => <GitCompare size={s} />,
+  files: (s) => <FolderTree size={s} />,
+  terminal: (s) => <SquareTerminal size={s} />,
+  browser: (s) => <Globe size={s} />,
+};
 
-export const PANEL_TABS: { id: PanelTab; label: string; icon: ReactNode }[] = [
-  { id: "review", label: "Review", icon: <GitCompare size={14} /> },
-  { id: "files", label: "Files", icon: <FolderTree size={14} /> },
-  { id: "terminal", label: "Terminal", icon: <SquareTerminal size={14} /> },
-  { id: "browser", label: "Browser", icon: <Globe size={14} /> },
+/** What the + menu offers; Review and Files come forward when already open. */
+const NEW_TABS: { kind: PanelKind; label: string; hint?: string }[] = [
+  { kind: "terminal", label: "Terminal", hint: "Ctrl+Shift+`" },
+  { kind: "browser", label: "Browser" },
+  { kind: "files", label: "Files" },
+  { kind: "review", label: "Review" },
 ];
 
-/** The thread's shell on the server: one per thread, kept while the thread exists. */
-export const threadTerminal = (threadId: string) => `thread:${threadId}`;
-
 const MIN_WIDTH = 340;
-const browserKey = (threadId: string) => `mugen.browser.${threadId}`;
 
-/** The panel beside the chat: the thread's changes, files, shell and a browser. */
+/** The panel beside the chat: the thread's tabs (review, files, terminals, browsers). */
 export function SidePanel(props: {
   thread: Thread;
-  tab: PanelTab;
-  onTab: (tab: PanelTab) => void;
+  state: PanelState;
+  onState: (update: (state: PanelState) => PanelState) => void;
   onClose: () => void;
   events: StoredEvent[] | undefined;
   git: GitStatus | undefined;
@@ -37,20 +50,30 @@ export function SidePanel(props: {
   send: (msg: ClientMessage) => void;
   listen: Listen;
 }) {
-  const { thread, tab, send } = props;
+  const { thread, state, onState, send } = props;
   const width = usePrefs().panelWidth;
-  // Tabs stay mounted once shown: the shell and the page keep their state.
-  const [seen, setSeen] = useState<Set<PanelTab>>(new Set([tab]));
-  const [browserUrl, setBrowserUrl] = useState<string | null>(() => sessionStorage.getItem(browserKey(thread.id)));
-  const [found, setFound] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  // Tabs stay mounted once shown: shells and pages keep their state.
+  const [seen, setSeen] = useState<Set<string>>(new Set(state.active ? [state.active] : []));
   const panel = useRef<HTMLElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
+  useEffect(() => {
+    if (state.active) setSeen((s) => (s.has(state.active!) ? s : new Set([...s, state.active!])));
+    // Bring the shown tab into view in a long strip.
+    strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [state.active]);
 
-  const openUrl = (url: string) => {
-    sessionStorage.setItem(browserKey(thread.id), url);
-    setBrowserUrl(url);
-    props.onTab("browser");
+  const add = (kind: PanelKind) => {
+    setMenu(false);
+    if (kind === "review") send({ t: "git.status", threadId: thread.id });
+    onState((s) => addTab(s, kind));
+  };
+
+  const close = (tab: PanelTab) => {
+    if (tab.kind === "terminal") send({ t: "terminal.close", terminalId: terminalIdFor(thread.id, tab) });
+    if (state.tabs.length === 1) props.onClose();
+    onState((s) => closeTab(s, tab.id));
   };
 
   // Drag the left edge to resize; the width is a device preference.
@@ -58,7 +81,7 @@ export function SidePanel(props: {
     e.preventDefault();
     const startX = e.clientX;
     const start = getPrefs().panelWidth;
-    const max = () => Math.max(MIN_WIDTH, (panel.current?.parentElement?.clientWidth ?? 1200) - 360);
+    const max = () => Math.max(MIN_WIDTH, (panel.current?.parentElement?.clientWidth ?? 1200) - 380);
     const move = (ev: PointerEvent) => setPrefs({ panelWidth: Math.round(Math.min(max(), Math.max(MIN_WIDTH, start + startX - ev.clientX))) });
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -70,20 +93,33 @@ export function SidePanel(props: {
     window.addEventListener("pointerup", up);
   };
 
-  const pane = (id: PanelTab, body: ReactNode) =>
-    seen.has(id) && (
-      <div className="panel__pane" hidden={tab !== id} key={id}>
-        <Suspense
-          fallback={
-            <p className="panel__note">
-              <Spinner />
-            </p>
-          }
-        >
-          {body}
-        </Suspense>
-      </div>
-    );
+  const body = (tab: PanelTab): ReactNode => {
+    switch (tab.kind) {
+      case "review":
+        return <ChangesPanel thread={thread} events={props.events} status={props.git} files={props.gitFiles} send={send} />;
+      case "files":
+        return <FilesTab cwd={thread.cwd} send={send} listen={props.listen} />;
+      case "terminal":
+        return (
+          <TerminalTab
+            terminalId={terminalIdFor(thread.id, tab)}
+            cwd={thread.cwd}
+            active={state.active === tab.id}
+            send={send}
+            listen={props.listen}
+            onOpenUrl={(url) => onState((s) => openUrl(s, url))}
+          />
+        );
+      case "browser":
+        return (
+          <BrowserTab
+            url={tab.url ?? null}
+            onUrl={(url) => onState((s) => updateTab(s, tab.id, { url }))}
+            onTitle={(title) => onState((s) => updateTab(s, tab.id, { title }))}
+          />
+        );
+    }
+  };
 
   return (
     <aside className="panel" ref={panel} style={{ width }} aria-label="Side panel">
@@ -96,53 +132,86 @@ export function SidePanel(props: {
         onDoubleClick={() => setPrefs({ panelWidth: 520 })}
       />
       <header className="panel__head">
-        <div className="panel__tabs" role="tablist">
-          {PANEL_TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              className="panel__tab"
-              onClick={() => props.onTab(t.id)}
-            >
-              {t.icon}
-              {t.label}
-            </button>
-          ))}
+        <div className="panel__tabs" role="tablist" ref={strip}>
+          {state.tabs.map((tab) => {
+            const label = tabLabel(tab);
+            const selected = state.active === tab.id;
+            return (
+              <div key={tab.id} className="panel__tab" data-selected={selected}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className="panel__tab-main"
+                  title={tab.url ?? label}
+                  onClick={() => onState((s) => ({ ...s, active: tab.id }))}
+                  onAuxClick={(e) => e.button === 1 && close(tab)}
+                >
+                  {KIND_ICONS[tab.kind](13)}
+                  <span className="panel__tab-label">{label}</span>
+                </button>
+                <button type="button" className="panel__tab-close" aria-label={`Close ${label}`} onClick={() => close(tab)}>
+                  <X size={12} />
+                </button>
+              </div>
+            );
+          })}
         </div>
+        <Popover
+          open={menu}
+          onClose={() => setMenu(false)}
+          align="end"
+          width={220}
+          trigger={
+            <IconButton label="New tab" size="sm" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              <Plus size={14} />
+            </IconButton>
+          }
+        >
+          {NEW_TABS.map((t) => (
+            <MenuItem
+              key={t.kind}
+              icon={KIND_ICONS[t.kind](14)}
+              label={t.label}
+              hint={t.hint ? <Kbd>{t.hint}</Kbd> : undefined}
+              onSelect={() => add(t.kind)}
+            />
+          ))}
+        </Popover>
         <span className="spacer" />
         <IconButton label="Close the panel" size="sm" onClick={props.onClose}>
           <X size={14} />
         </IconButton>
       </header>
-      {found && tab === "terminal" && (
-        <div className="panel__found">
-          <Globe size={13} />
-          <span className="panel__found-url">{found}</span>
-          <Button size="sm" onClick={() => openUrl(found)}>
-            Open in Browser
-          </Button>
-        </div>
-      )}
       <div className="panel__body">
-        {pane(
-          "review",
-          <ChangesPanel thread={thread} events={props.events} status={props.git} files={props.gitFiles} send={send} />,
+        {state.tabs.length === 0 && (
+          <div className="panel__empty">
+            <p>Open a tab</p>
+            <div className="panel__empty-actions">
+              {NEW_TABS.map((t) => (
+                <button key={t.kind} type="button" className="panel__empty-action" onClick={() => add(t.kind)}>
+                  {KIND_ICONS[t.kind](16)}
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
-        {pane("files", <FilesTab cwd={thread.cwd} send={send} listen={props.listen} />)}
-        {pane(
-          "terminal",
-          <TerminalTab
-            terminalId={threadTerminal(thread.id)}
-            cwd={thread.cwd}
-            active={tab === "terminal"}
-            send={send}
-            listen={props.listen}
-            onUrl={setFound}
-          />,
-        )}
-        {pane("browser", <BrowserTab url={browserUrl} onUrl={openUrl} />)}
+        {state.tabs
+          .filter((tab) => seen.has(tab.id) || tab.id === state.active)
+          .map((tab) => (
+            <div className="panel__pane" hidden={state.active !== tab.id} key={tab.id}>
+              <Suspense
+                fallback={
+                  <p className="panel__note">
+                    <Spinner />
+                  </p>
+                }
+              >
+                {body(tab)}
+              </Suspense>
+            </div>
+          ))}
       </div>
     </aside>
   );
