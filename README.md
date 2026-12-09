@@ -206,6 +206,8 @@ it).
 - [x] Mention files with `@` in the composer
 - [x] Project folder from recent folders or the system's folder dialog
 - [x] v0.4.0 release: `@` mentions, folder picker, Winter and Night styles
+- [x] Slash commands: Mugen's own, and Claude Code's commands and skills
+- [x] v0.5.0 release: slash commands, compaction in the transcript
 - [ ] macOS builds
 - [ ] Remote access with authentication
 

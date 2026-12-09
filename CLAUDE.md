@@ -62,7 +62,8 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
       `danger-full-access`/`never`. Items map to tool calls: commandExecution
       (shown without the `powershell.exe -Command` wrapper, from
       `commandActions`), fileChange (unified diff → `FileDiff`), mcpToolCall,
-      webSearch, collabAgentToolCall. The workspace sandbox blocks writes to
+      webSearch, collabAgentToolCall; contextCompaction becomes a
+      `compacted` event. The workspace sandbox blocks writes to
       `.git`, so `git add` fails there unless access is full. Protocol types:
       `codex app-server generate-ts --out <dir>`. Lookup order: binary path
       from Settings, `MUGEN_CODEX_PATH`, the npm package's vendored binary,

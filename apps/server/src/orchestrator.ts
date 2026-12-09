@@ -312,8 +312,9 @@ export class Orchestrator {
     images: TurnImage[],
     controller: AbortController,
   ): Promise<void> {
-    let ended = false;
-    let ok = false;
+    // Recorded last, once the thread is free again, so a client that sends the
+    // next message as soon as it sees turn_end isn't told the thread is busy.
+    let end: Extract<StoredEvent["event"], { kind: "turn_end" }> | null = null;
     // A research step only goes to review when it wrote something to review.
     let wrote = false;
     const answered = new Set<string>();
@@ -347,29 +348,29 @@ export class Orchestrator {
           // In "Ask first" the answer is already recorded; Claude lists refusals again at the end.
           if (ev.event.kind === "permission" && ev.event.toolId && answered.has(ev.event.toolId)) continue;
           if (ev.event.kind === "turn_end") {
-            ended = true;
-            ok = ev.event.ok;
+            end = ev.event;
+            continue;
           }
           this.record(thread.id, ev.event);
         }
       }
     } catch (err) {
-      if (!ended) {
+      if (!end) {
         const error = controller.signal.aborted
           ? "Stopped"
           : err instanceof Error
             ? err.message
             : String(err);
-        this.record(thread.id, { kind: "turn_end", ok: false, error });
-        ended = true;
+        end = { kind: "turn_end", ok: false, error };
       }
     } finally {
-      if (!ended) this.record(thread.id, { kind: "turn_end", ok: false, error: "Turn ended without a result" });
+      end ??= { kind: "turn_end", ok: false, error: "Turn ended without a result" };
       this.running.delete(thread.id);
       const flow = db.getThread(thread.id)?.flow;
-      if (flow?.stage === "research" && ok && wrote) db.updateThread(thread.id, { flow: { ...flow, stage: "review" } });
+      if (flow?.stage === "research" && end.ok && wrote) db.updateThread(thread.id, { flow: { ...flow, stage: "review" } });
       else if (flow?.stage === "execute") db.updateThread(thread.id, { flow: { ...flow, stage: "done" } });
       else db.updateThread(thread.id, {});
+      this.record(thread.id, end);
       this.broadcast({ t: "thread", thread: this.getThread(thread.id) });
     }
   }

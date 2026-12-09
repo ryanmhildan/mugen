@@ -1,7 +1,7 @@
 {
   "name": "@mugen/desktop",
   "productName": "Mugen",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "license": "MIT",
   "description": "One desktop for your coding agents.",

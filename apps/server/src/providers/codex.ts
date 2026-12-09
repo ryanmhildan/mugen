@@ -248,6 +248,11 @@ export const codexAdapter: ProviderAdapter = {
             if (String(item.text).trim()) push({ type: "event", event: { kind: "assistant", text: item.text, model: input.model } });
             return;
           }
+          if (item.type === "contextCompaction") {
+            // Codex compacts on its own when the context fills up.
+            push({ type: "event", event: { kind: "compacted", trigger: "auto" } });
+            return;
+          }
           if (show(item)) push({ type: "event", event: resultOf(item) });
           return;
         }
