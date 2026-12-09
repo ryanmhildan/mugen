@@ -317,7 +317,8 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     radius, motion), `base.css`, `components.css` + `components.tsx`
     (Button, IconButton, Input, Field, Switch, Segmented, Badge, Kbd, Spinner,
     Popover, MenuItem, Logo, ProviderMark, DiffView; CodeView in its own
-    lazy module). `diff.ts` is the line diff. Catalog page at `#/design`.
+    lazy module). `diff.ts` is the line diff. Catalog page at `#/design`
+    (open it by address; the sidebar has no link to it).
   - `src/app/`: workspace screens (Sidebar, Composer, Pickers, Transcript,
     PermissionCard, ChangesPanel, SidePanel and its tabs, ImportScreen; `providers.ts` gives provider
     names and on/off) and `app.css` for their layout.

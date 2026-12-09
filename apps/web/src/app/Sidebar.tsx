@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Import, PanelLeft, Palette, Plus, Search, Settings } from "lucide-react";
+import { Download, Import, PanelLeft, Plus, Search, Settings } from "lucide-react";
 import type { Thread } from "@mugen/contracts";
 import { Button, IconButton, Logo, Spinner } from "../design/components.tsx";
 import { initials, threadProject, threadTime } from "./format.ts";
@@ -91,9 +91,6 @@ export function Sidebar(props: {
         <a className="sidebar-action sidebar-action--link" href="#/settings">
           <Settings size={16} aria-hidden />
           Settings
-        </a>
-        <a className="ui-icon-btn" href="#/design" aria-label="Design system" title="Design system">
-          <Palette size={16} />
         </a>
         <span className="spacer" />
         {updates.info?.state.status === "ready" && (
