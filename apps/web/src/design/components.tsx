@@ -10,6 +10,10 @@ import { Check, SquareTerminal } from "lucide-react";
 import antigravityLogo from "./marks/antigravity.svg";
 import claudeLogo from "./marks/claude.svg";
 import codexLogo from "./marks/codex.svg";
+import grokLogo from "./marks/grok.svg";
+import kiroLogo from "./marks/kiro.svg";
+import museLogo from "./marks/muse.svg";
+import opencodeLogo from "./marks/opencode.svg";
 import type { ProviderId } from "@mugen/contracts";
 import { lineDiff } from "./diff.ts";
 
@@ -235,9 +239,17 @@ export function Logo({ size = 20, label }: { size?: number; label?: string }) {
 }
 
 /** Each provider's own logo, to show which agent a model or thread uses. */
-const PROVIDER_LOGOS: Partial<Record<ProviderId, string>> = { claude: claudeLogo, antigravity: antigravityLogo, codex: codexLogo };
+const PROVIDER_LOGOS: Partial<Record<ProviderId, string>> = {
+  claude: claudeLogo,
+  antigravity: antigravityLogo,
+  codex: codexLogo,
+  opencode: opencodeLogo,
+  kiro: kiroLogo,
+  grok: grokLogo,
+  muse: museLogo,
+};
 /** Logos drawn in one color (white), which the light theme inverts. */
-const MONO_LOGOS = new Set<ProviderId>(["codex"]);
+const MONO_LOGOS = new Set<ProviderId>(["codex", "opencode", "grok"]);
 
 export function ProviderMark({ provider, size = 14 }: { provider: ProviderId; size?: number }) {
   const logo = PROVIDER_LOGOS[provider];

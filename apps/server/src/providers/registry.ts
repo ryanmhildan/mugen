@@ -10,6 +10,7 @@ import {
   type ServerMessage,
 } from "@mugen/contracts";
 import { AcpConnection } from "./acp.ts";
+import { ACP_CLI_AGENTS, acpCliAgent, checkAcpAgent, type AcpCliAgent } from "./acp-agents.ts";
 import { AGY_MIN_VERSION, locateAgy } from "./antigravity.ts";
 import { isDesktopCopy, locateCodex, openCodex } from "./codex.ts";
 import { installCandidates, openTerminal, parseVersion, run, versionAtLeast } from "./cli.ts";
@@ -209,11 +210,20 @@ async function checkOpenCode(): Promise<ProviderStatus> {
   };
 }
 
+function checkAgent(agent: AcpCliAgent): () => Promise<ProviderStatus> {
+  return async () => {
+    const status = await checkAcpAgent(agent);
+    setProviderModels(agent.id, status.models);
+    return status;
+  };
+}
+
 const CHECKS: Record<ProviderId, () => Promise<ProviderStatus>> = {
   claude: checkClaude,
   antigravity: checkAntigravity,
   codex: checkCodex,
   opencode: checkOpenCode,
+  ...(Object.fromEntries(ACP_CLI_AGENTS.map((a) => [a.id, checkAgent(a)])) as Record<"kiro" | "grok" | "muse", () => Promise<ProviderStatus>>),
 };
 
 export class ProviderRegistry {
@@ -268,6 +278,9 @@ export class ProviderRegistry {
     const status = this.status.get(id);
     const bin = status?.binary ?? (id === "claude" ? claudeBin() : null);
     if (!bin) throw new Error("Install the CLI first, or set its path.");
+
+    const agent = acpCliAgent(id);
+    if (agent) return this.actAgent(agent, bin, action);
 
     if (action === "signIn" || action === "signOut") {
       if (id === "codex") {
@@ -336,6 +349,32 @@ export class ProviderRegistry {
     }
     this.notice(`${PROVIDERS.find((p) => p.id === id)?.label} is up to date.`);
     await this.refresh([id]);
+  }
+
+  /** Sign in, sign out and update for the agents that only speak ACP, from their table entry. */
+  private async actAgent(agent: AcpCliAgent, bin: string, action: ProviderAction): Promise<void> {
+    const name = PROVIDERS.find((p) => p.id === agent.id)?.label ?? agent.id;
+    if (action === "signIn" || (action === "signOut" && !agent.logout)) {
+      openTerminal(bin, action === "signIn" ? agent.login : []);
+      this.notice(action === "signIn" ? agent.loginNotice : `Sign out inside the ${name} window, then press Refresh.`);
+      return;
+    }
+    const args = action === "signOut" ? agent.logout : agent.update;
+    if (!args) {
+      this.notice(`Update ${name} with its own installer.`);
+      return;
+    }
+    this.busy.set(agent.id, action === "signOut" ? "signOut" : "update");
+    this.publish();
+    const result = await run(bin, args, 5 * 60_000);
+    this.busy.delete(agent.id);
+    this.publish();
+    if (!result.ok) {
+      const verb = action === "signOut" ? "Sign out" : "Update";
+      throw new Error(`${verb} failed: ${(result.stderr || result.stdout).trim().split("\n").slice(-2).join(" ")}`);
+    }
+    this.notice(action === "signOut" ? `Signed out of ${name}.` : `${name} is up to date.`);
+    await this.refresh([agent.id]);
   }
 
   private notice(message: string): void {

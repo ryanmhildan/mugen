@@ -17,6 +17,7 @@ import { listClaudeSessions, readClaudeSession } from "./importer.ts";
 import { executePrompt, researchPrompt, transcriptContext, withContext } from "./handoff.ts";
 import { antigravityAdapter } from "./providers/antigravity.ts";
 import { opencodeAdapter } from "./providers/opencode.ts";
+import { ACP_CLI_AGENTS, acpCliAdapter } from "./providers/acp-agents.ts";
 import { codexAdapter } from "./providers/codex.ts";
 import { claudeAdapter } from "./providers/claude.ts";
 import { getProviderSettings } from "./providers/settings.ts";
@@ -29,6 +30,7 @@ const adapters: Record<ProviderId, ProviderAdapter> = {
   antigravity: antigravityAdapter,
   codex: codexAdapter,
   opencode: opencodeAdapter,
+  ...(Object.fromEntries(ACP_CLI_AGENTS.map((a) => [a.id, acpCliAdapter(a)])) as Record<"kiro" | "grok" | "muse", ProviderAdapter>),
 };
 
 function requireModel(id: string) {

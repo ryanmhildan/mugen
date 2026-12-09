@@ -107,7 +107,39 @@ export function SettingsScreen(props: {
   );
 }
 
-const CLI_NAMES: Record<ProviderId, string> = { claude: "claude", antigravity: "agy", codex: "codex", opencode: "opencode" };
+/** How each agent's CLI is named and how its account works, for the provider card. */
+const AGENT_TEXT: Record<
+  ProviderId,
+  {
+    cli: string;
+    account: string;
+    /** The sign-in button while signed in: OpenCode adds providers rather than switching. */
+    switchLabel?: string;
+    /** Signing out also signs the CLI out on this computer, so the card asks first. */
+    confirmSignOut?: string;
+  }
+> = {
+  claude: {
+    cli: "claude",
+    account: "Signing in happens in the Claude Code login window. Mugen never sees your credentials.",
+    confirmSignOut: "Claude Code",
+  },
+  antigravity: { cli: "agy", account: "Signing in, switching and signing out happen in the Antigravity CLI window." },
+  codex: {
+    cli: "codex",
+    account: "Signing in happens through codex login, with your ChatGPT account. Mugen never sees your credentials.",
+    confirmSignOut: "Codex",
+  },
+  opencode: {
+    cli: "opencode",
+    account:
+      "OpenCode signs in to each provider, or keeps its API key, in its own terminal prompts. Mugen only lists the models it offers.",
+    switchLabel: "Add provider",
+  },
+  kiro: { cli: "kiro-cli", account: "Signing in happens in the Kiro CLI login window. Mugen never sees your credentials." },
+  grok: { cli: "grok", account: "Signing in happens in the Grok Build login window. Mugen never sees your credentials." },
+  muse: { cli: "muse", account: "Signing in happens in the Muse Code login window. Mugen never sees your credentials." },
+};
 
 function useNow(ms = 30_000) {
   const [now, setNow] = useState(Date.now());
@@ -255,15 +287,7 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
 
           <Row
             label="Account"
-            hint={
-              info.id === "antigravity"
-                ? "Signing in, switching and signing out happen in the Antigravity CLI window."
-                : info.id === "opencode"
-                  ? "OpenCode signs in to each provider, or keeps its API key, in its own terminal prompts. Mugen only lists the models it offers."
-                : info.id === "codex"
-                  ? "Signing in happens through codex login, with your ChatGPT account. Mugen never sees your credentials."
-                  : "Signing in happens in the Claude Code login window. Mugen never sees your credentials."
-            }
+            hint={AGENT_TEXT[info.id].account}
           >
             <span className="provider-row__value">
               {s?.signedIn ? (
@@ -279,18 +303,15 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
               {s?.signedIn ? (
                 <>
                   <Button size="sm" disabled={!s.compatible || busy !== null} onClick={() => act("signIn")}>
-                    {info.id === "opencode" ? "Add provider" : "Change account"}
+                    {AGENT_TEXT[info.id].switchLabel ?? "Change account"}
                   </Button>
                   <Button
                     size="sm"
                     variant="danger"
                     disabled={!s.compatible || busy !== null}
                     onClick={() => {
-                      if (
-                        info.id === "antigravity" ||
-                        info.id === "opencode" ||
-                        confirm(`Sign out of ${name}? ${info.id === "codex" ? "Codex" : "Claude Code"} will sign out on this computer too.`)
-                      ) {
+                      const cli = AGENT_TEXT[info.id].confirmSignOut;
+                      if (!cli || confirm(`Sign out of ${name}? ${cli} will sign out on this computer too.`)) {
                         act("signOut");
                       }
                     }}
@@ -314,7 +335,7 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
           <Row label="Binary path" hint="Leave empty to find it automatically.">
             <SavedInput
               value={info.settings.binaryPath}
-              placeholder={s?.binary ?? CLI_NAMES[info.id]}
+              placeholder={s?.binary ?? AGENT_TEXT[info.id].cli}
               ariaLabel="Binary path"
               mono
               onSave={(binaryPath) => patch({ binaryPath })}

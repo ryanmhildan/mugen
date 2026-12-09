@@ -1,6 +1,6 @@
 # Mugen
 
-One desktop for coding agents (Claude Code, Antigravity, ...) on the user's own
+One desktop for coding agents (Claude Code, Antigravity, Codex, OpenCode, ...) on the user's own
 subscriptions. A portfolio project inspired by T3 Code, built from scratch, with
 its own name and logo. It is not a fork: do not copy T3 Code's code or branding.
 
@@ -77,8 +77,29 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
       no key field. On Windows the npm `.cmd` shim can't be spawned, so the
       lookup uses the package's native `bin/opencode.exe`: binary path from
       Settings, `MUGEN_OPENCODE_PATH`, `%APPDATA%\npm\node_modules\opencode-ai\bin`,
-      `~/.opencode/bin`, PATH. No vendor mark yet: `ProviderMark` falls back
-      to a terminal glyph.
+      `~/.opencode/bin`, PATH.
+    - `acp-agents.ts`: Kiro (`kiro-cli acp --agent-engine=v3`), Grok Build
+      (`grok agent stdio`) and Muse Code (`muse acp`), one table entry each
+      (`ACP_CLI_AGENTS`: binary name, `MUGEN_<ID>_PATH`, version args, auth
+      methods, login/logout/update args). Nothing about their models or
+      modes is written down: `checkAcpAgent` opens a session without a
+      prompt in `<MUGEN_HOME>/agent-check` and lists the models it offers
+      (`sessionModels`, either `models.availableModels` or a `configOptions`
+      entry of category `model`; one `<id>:default` when it offers none),
+      and each turn picks the mode with `pickMode` (a mode named like plan
+      for plan, else default/build/code/agent or the current one) and sets
+      both with `setSessionChoice` (`session/set_config_option`, else
+      `session/set_model` / `session/set_mode`). A resumed turn uses the
+      last offer seen. `resume: "auto"` loads with `session/load` when the
+      agent has `loadSession` but no `sessionCapabilities.resume` (Kiro),
+      hiding the replay. Answers: plan refuses, Ask first asks, Accept edits
+      allows read and edit requests and refuses the rest (`"edits"`), full
+      access allows. Grok authenticates with `cached_token` (from
+      `grok login`) or `xai.api_key` (the user's own `XAI_API_KEY`), with
+      `_meta.headless`. None of the three had been run for real when this
+      was written (not installed here); `test/acp-agents.test.ts` drives the
+      table against `test/fixtures/fake-acp-agent.mjs`. Muse signs in inside
+      the CLI (`/login`) and has no known update command.
     - `codex.ts`: spawns `codex app-server` per turn and reuses the JSON-RPC
       line client in `acp.ts` (app-server accepts the same framing):
       `initialize` → `initialized` → `thread/start` or `thread/resume`
@@ -109,7 +130,10 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
       `codex login`; `agy`, where the user types `/logout` to switch
       account; `opencode auth login`, shown as Add provider). Sign out runs
       `claude auth logout` or `codex logout` (`opencode auth logout` opens a
-      terminal); update runs `<cli> update` (`opencode upgrade`). Settings (enabled,
+      terminal); update runs `<cli> update` (`opencode upgrade`). Kiro, Grok
+      and Muse go through `actAgent`, from their `ACP_CLI_AGENTS` entry. The
+      web's provider card takes each agent's CLI name and account hint from
+      `AGENT_TEXT` in `Settings.tsx`. Settings (enabled,
       display name, binary path) live in the `settings` table; a provider
       that is turned off can't start turns.
 - Switching a thread to another provider's model records a `handoff` event,
@@ -282,7 +306,9 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   reduced motion. Model and flow pickers open to the right of their trigger.
 - Provider marks are the vendors' own logos (`design/marks/*.svg`, from
   LobeHub Icons, MIT), only to show which agent is in use. They are not part
-  of Mugen's own identity and keep their own colors.
+  of Mugen's own identity and keep their own colors. One-color marks
+  (Codex, OpenCode, Grok) are stored white and listed in `MONO_LOGOS`, which
+  the light theme inverts; Kiro and Muse use LobeHub's color versions.
 - Don't show controls that do nothing yet (voice): add them with their
   feature.
 
@@ -349,5 +375,6 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 5. ✅ Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.
 6. ✅ Approval UI ("ask" mode via `canUseTool`), file diffs, git.
 7. ✅ Electron shell, installer, Mugen branding.
-8. OpenCode on a shared ACP adapter; next Kiro (`kiro-cli acp`), Grok
-   Build (`grok agent stdio`), Muse Code (`muse acp`) on the same adapter.
+8. ✅ OpenCode on a shared ACP adapter.
+9. Kiro, Grok Build and Muse Code on the same adapter (built and tested
+   against a fake agent; not yet run against the real CLIs).

@@ -4,13 +4,16 @@
 /** Shown in Settings → About. Keep in step with package.json. */
 export const MUGEN_VERSION = "0.5.0";
 
-export type ProviderId = "claude" | "antigravity" | "codex" | "opencode";
+export type ProviderId = "claude" | "antigravity" | "codex" | "opencode" | "kiro" | "grok" | "muse";
 
 export const PROVIDERS: { id: ProviderId; label: string }[] = [
   { id: "claude", label: "Claude" },
   { id: "antigravity", label: "Antigravity" },
   { id: "codex", label: "Codex" },
   { id: "opencode", label: "OpenCode" },
+  { id: "kiro", label: "Kiro" },
+  { id: "grok", label: "Grok Build" },
+  { id: "muse", label: "Muse Code" },
 ];
 
 /** How hard the model thinks before answering. */
@@ -54,7 +57,7 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
  * Providers whose models come from the user's own setup (OpenCode lists the
  * providers the user configured). Their ids are `<provider>:<the agent's id>`.
  */
-export const DYNAMIC_PROVIDERS: ProviderId[] = ["opencode"];
+export const DYNAMIC_PROVIDERS: ProviderId[] = ["opencode", "kiro", "grok", "muse"];
 
 const dynamicModels = new Map<ProviderId, ModelOption[]>();
 

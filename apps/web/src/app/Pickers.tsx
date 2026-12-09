@@ -142,7 +142,7 @@ export function ModelPicker(props: {
                 <p className="model-empty">
                   {query.trim() || !DYNAMIC_PROVIDERS.includes(provider)
                     ? "No model matches."
-                    : `${providers.name(provider)} offers no models yet. Sign in to a provider in `}
+                    : `${providers.name(provider)} offers no models yet. Install it or sign in, then refresh it in `}
                   {!query.trim() && DYNAMIC_PROVIDERS.includes(provider) && <a href="#/settings/providers">Settings</a>}
                 </p>
               )}

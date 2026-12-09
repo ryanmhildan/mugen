@@ -31,7 +31,9 @@ It works with **Claude Code**, **Antigravity**, **Codex** and **OpenCode**.
 Each one runs through its own official CLI and your own sign-in, so Mugen
 never sees a token or a password. Through OpenCode you can also use models
 from providers that sell API keys (Groq, OpenRouter, any OpenAI-compatible
-service): the key stays in OpenCode's config, not in Mugen.
+service): the key stays in OpenCode's config, not in Mugen. **Kiro**,
+**Grok Build** and **Muse Code** run through the same ACP adapter; they are
+new and still experimental.
 
 ### Research → Review → Execute
 
@@ -118,6 +120,9 @@ with `--no-sandbox`. The Windows installer and the AppImage update themselves.
 | Antigravity | Antigravity CLI 1.5.1 or newer (`agy update`) | run `agy` and sign in with Google |
 | Codex | `npm i -g @openai/codex`, or the Codex app | `codex login` |
 | OpenCode | `npm i -g opencode-ai` (1.18.0 or newer) | `opencode auth login` for each provider you add |
+| Kiro | [Kiro CLI](https://kiro.dev/docs/cli/) | `kiro-cli login` |
+| Grok Build | [Grok Build](https://docs.grok.com/build/overview) | `grok login` |
+| Muse Code | [Muse Code](https://dev.meta.ai/docs/muse-code) | run `muse` and sign in (`/login`) |
 
 Settings → Providers shows which agents Mugen found, their version and whether
 you are signed in. You can update them, sign in or out, and point Mugen at a
@@ -170,6 +175,7 @@ Web UI (React)  ──WebSocket──  Server (Node)
                                     ├─ Claude: @anthropic-ai/claude-agent-sdk
                                     ├─ Antigravity: ACP over `agy acp`
                                     ├─ OpenCode: ACP over `opencode acp`
+                                    ├─ Kiro, Grok Build, Muse Code: ACP, models read from the agent
                                     └─ Codex: JSON-RPC over `codex app-server`
 ```
 
@@ -195,7 +201,7 @@ it).
 
 - [x] Claude, Antigravity and Codex adapters with streaming and resume
 - [x] OpenCode on a shared ACP adapter, with the models set up in it
-- [ ] Kiro, Grok Build and Muse Code on the same adapter
+- [x] Kiro, Grok Build and Muse Code on the same adapter (experimental)
 - [x] Shared event model for tool calls, diffs and permissions
 - [x] Switch provider mid-thread, Research → Review → Execute
 - [x] Import Claude Code sessions
@@ -230,7 +236,8 @@ covers the code only, not the Mugen name and logo or the agents' logos.
 ## Trademarks
 
 Claude is a trademark of Anthropic. Antigravity and Gemini are trademarks of
-Google. Codex, ChatGPT and GPT are trademarks of OpenAI. Their logos appear
+Google. Codex, ChatGPT and GPT are trademarks of OpenAI. Kiro is a product of
+Amazon Web Services, Grok of xAI and Muse of Meta. Their logos appear
 only to show which agent is in use (icons from
 [LobeHub Icons](https://github.com/lobehub/lobe-icons), MIT). Mugen is an
 independent project and is not affiliated with or endorsed by any of these

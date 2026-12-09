@@ -18,8 +18,18 @@ export interface AcpAgentSpec {
   authenticate?(conn: AcpConnection, init: any): Promise<void>;
   /** Sets mode and model on the session once it exists. `session` is what session/new returned, if it ran. */
   configure(conn: AcpConnection, sessionId: string, input: TurnInput, session: any): Promise<void>;
-  /** How the agent's permission requests are answered at each access level. */
-  answers: Record<PermissionMode, boolean | "ask">;
+  /**
+   * How the agent's permission requests are answered at each access level:
+   * allow, refuse, ask the user, or "edits" (allow reads and file edits,
+   * refuse the rest, for agents that ask before every edit).
+   */
+  answers: Record<PermissionMode, boolean | "ask" | "edits">;
+  /**
+   * How an earlier session is picked up. "resume" (default) sends
+   * session/resume; "auto" uses session/resume when the agent offers it, else
+   * session/load, whose replay of the old conversation is not shown again.
+   */
+  resume?: "resume" | "auto";
 }
 
 type PermissionOption = { optionId: string; kind: string };
@@ -170,8 +180,10 @@ export function acpAdapter(spec: AcpAgentSpec): ProviderAdapter {
         push({ type: "event", event: describeAcpTool(u) });
       };
 
+      // session/load replays the old conversation, which Mugen already shows.
+      let replaying = false;
       conn.onNotification = (method, params) => {
-        if (method !== "session/update") return;
+        if (method !== "session/update" || replaying) return;
         const u = params?.update;
         switch (u?.sessionUpdate) {
           case "agent_message_chunk":
@@ -232,15 +244,16 @@ export function acpAdapter(spec: AcpAgentSpec): ProviderAdapter {
             ? { outcome: { outcome: "selected", optionId: option.optionId } }
             : { outcome: { outcome: "cancelled" } };
         }
-        const choice = answer ? pick(["allow_once", "allow_always"]) : pick(["reject_once", "reject_always"]);
+        const allowed = answer === "edits" ? call?.tool === "edit" || call?.tool === "read" : answer;
+        const choice = allowed ? pick(["allow_once", "allow_always"]) : pick(["reject_once", "reject_always"]);
         push({
           type: "event",
           event: {
             kind: "permission",
             ...(call ? { toolId: call.toolId } : {}),
             title: call?.title ?? "Permission request",
-            outcome: answer ? "allowed" : "denied",
-            reason: answer ? "Full access" : "Not allowed by this thread's access level",
+            outcome: allowed ? "allowed" : "denied",
+            reason: allowed ? (answer === "edits" ? "Edits are allowed" : "Full access") : "Not allowed by this thread's access level",
           },
         });
         return choice
@@ -261,7 +274,19 @@ export function acpAdapter(spec: AcpAgentSpec): ProviderAdapter {
 
         let session: any = null;
         if (input.resumeSessionId) {
-          await conn.request("session/resume", { sessionId: input.resumeSessionId, cwd: input.cwd, mcpServers: [] });
+          const caps = init?.agentCapabilities ?? {};
+          const load = spec.resume === "auto" && !caps.sessionCapabilities?.resume && caps.loadSession;
+          const params = { sessionId: input.resumeSessionId, cwd: input.cwd, mcpServers: [] };
+          if (load) {
+            replaying = true;
+            try {
+              await conn.request("session/load", params);
+            } finally {
+              replaying = false;
+            }
+          } else {
+            await conn.request("session/resume", params);
+          }
           sessionId = input.resumeSessionId;
         } else {
           session = await conn.request("session/new", { cwd: input.cwd, mcpServers: [] });
@@ -322,4 +347,100 @@ export function acpAdapter(spec: AcpAgentSpec): ProviderAdapter {
       }
     },
   };
+}
+
+// ACP agents describe their models and modes in one of two shapes: the older
+// `models` / `modes` objects of session/new (set with session/set_model and
+// session/set_mode), or `configOptions` (set with session/set_config_option).
+
+export interface AcpChoice {
+  id: string;
+  name: string;
+}
+
+function configOption(session: any, kind: "model" | "mode"): any {
+  const options: any[] = Array.isArray(session?.configOptions) ? session.configOptions : [];
+  return options.find((o) => o?.category === kind) ?? options.find((o) => o?.id === kind);
+}
+
+/** The models a session offers, in either shape. */
+export function sessionModels(session: any): AcpChoice[] {
+  const option = configOption(session, "model");
+  if (option && Array.isArray(option.options)) {
+    return option.options.map((o: any) => ({ id: String(o.value), name: String(o.name ?? o.value) }));
+  }
+  const models: any[] = session?.models?.availableModels ?? [];
+  return models.map((m) => ({ id: String(m.modelId), name: String(m.name ?? m.modelId) }));
+}
+
+/** The modes a session offers, in either shape. */
+export function sessionModes(session: any): AcpChoice[] {
+  const option = configOption(session, "mode");
+  if (option && Array.isArray(option.options)) {
+    return option.options.map((o: any) => ({ id: String(o.value), name: String(o.name ?? o.value) }));
+  }
+  const modes: any[] = session?.modes?.availableModes ?? [];
+  return modes.map((m) => ({ id: String(m.id), name: String(m.name ?? m.id) }));
+}
+
+/**
+ * Sets a session's model or mode the way the agent offered it. After a resume
+ * there is no session/new answer to go by, so config options are tried first.
+ */
+export async function setSessionChoice(conn: AcpConnection, sessionId: string, session: any, kind: "model" | "mode", value: string): Promise<void> {
+  const option = configOption(session, kind);
+  const legacy = () =>
+    kind === "model"
+      ? conn.request("session/set_model", { sessionId, modelId: value })
+      : conn.request("session/set_mode", { sessionId, modeId: value });
+  if (option) {
+    await conn.request("session/set_config_option", { sessionId, configId: option.id, value });
+    return;
+  }
+  if (session) {
+    await legacy();
+    return;
+  }
+  try {
+    await conn.request("session/set_config_option", { sessionId, configId: kind, value });
+  } catch {
+    await legacy();
+  }
+}
+
+/** The mode for an access level among the modes an agent offers: plan for plan, else its default one. */
+export function pickMode(modes: AcpChoice[], mode: PermissionMode, current?: string): string | undefined {
+  const find = (re: RegExp) => modes.find((m) => re.test(m.id) || re.test(m.name))?.id;
+  if (mode === "plan") return find(/plan/i);
+  return find(/^(default|build|code|agent)$/i) ?? current ?? modes.find((m) => !/plan/i.test(m.id))?.id;
+}
+
+/**
+ * Starts the agent, opens a session in `cwd` without sending a prompt and
+ * returns what it offered, for Settings → Providers. The session stays empty.
+ */
+export async function probeAcpAgent(
+  bin: string,
+  args: string[],
+  cwd: string,
+  options: { env?: Record<string, string>; authenticate?: AcpAgentSpec["authenticate"]; timeoutMs?: number } = {},
+): Promise<{ init: any; session: any }> {
+  const conn = new AcpConnection(bin, args, cwd, options.env ?? {});
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      (async () => {
+        const init = await conn.request("initialize", ACP_CLIENT);
+        await options.authenticate?.(conn, init);
+        const session = await conn.request("session/new", { cwd, mcpServers: [] });
+        return { init, session };
+      })(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("The agent did not answer in time.")), options.timeoutMs ?? 30_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    await conn.close();
+  }
 }

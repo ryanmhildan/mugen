@@ -163,6 +163,9 @@ export function DesignPage() {
           <ProviderMark provider="antigravity" size={16} />
           <ProviderMark provider="codex" size={16} />
           <ProviderMark provider="opencode" size={16} />
+          <ProviderMark provider="kiro" size={16} />
+          <ProviderMark provider="grok" size={16} />
+          <ProviderMark provider="muse" size={16} />
         </div>
       </Section>
 
