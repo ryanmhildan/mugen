@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lineDiff } from "../src/design/diff.ts";
-import { folderName, initials, recentFolders, relativePaths, relativeTime, samePath } from "../src/app/format.ts";
+import { folderName, formatTokens, initials, recentFolders, relativePaths, relativeTime, samePath } from "../src/app/format.ts";
 import { pickImages } from "../src/app/images.ts";
 import { insertMention, mentionAt, splitPath } from "../src/app/mention.ts";
 
@@ -92,4 +92,12 @@ test("recentFolders puts the last folder first and lists each folder once", () =
   assert.deepEqual(recentFolders(threads, null, 2), ["D:\\Work\\API\\", "D:\\work\\app"]);
   assert.equal(samePath("D:\\Work\\API\\", "d:/work/api"), true);
   assert.equal(samePath("", ""), false);
+});
+
+test("token counts are short", () => {
+  assert.equal(formatTokens(950), "950");
+  assert.equal(formatTokens(1000), "1k");
+  assert.equal(formatTokens(12_345), "12k");
+  assert.equal(formatTokens(8_460), "8.5k");
+  assert.equal(formatTokens(1_250_000), "1.3M");
 });

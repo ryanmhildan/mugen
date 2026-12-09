@@ -246,6 +246,11 @@ export type ThreadEvent =
   /** The thread moved to a model of another provider, which got the transcript so far. */
   | { kind: "handoff"; fromModel: string; toModel: string; reason: "switch" | "execute" }
   /**
+   * The agent summarized the conversation so far to free up context: asked
+   * for (`/compact`) or on its own when the context was full.
+   */
+  | { kind: "compacted"; trigger: "manual" | "auto"; tokensBefore?: number }
+  /**
    * A permission the agent asked for and how it was answered: by the user in
    * Ask first, else by the thread's access level.
    */

@@ -9,6 +9,7 @@ import {
   CircleCheck,
   FilePen,
   FileText,
+  FoldVertical,
   Globe,
   Search,
   ShieldX,
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import { findModel, type FileDiff, type StoredEvent, type ThreadEvent, type ToolKind } from "@mugen/contracts";
 import { Badge, DiffView, ProviderMark, Spinner } from "../design/components.tsx";
-import { relativePaths as relative, toolSummary, truncate } from "./format.ts";
+import { formatTokens, relativePaths as relative, toolSummary, truncate } from "./format.ts";
 import { attachmentUrl } from "./images.ts";
 
 type ToolCall = Extract<ThreadEvent, { kind: "tool_call" }>;
@@ -124,6 +125,18 @@ export function Transcript(props: {
                 </div>
               );
             }
+            case "compacted":
+              return (
+                <div key={e.seq} className="handoff" role="separator">
+                  <span className="handoff__label">
+                    <FoldVertical size={12} />
+                    {ev.trigger === "auto" ? "Context was full · conversation compacted" : "Conversation compacted"}
+                    {ev.tokensBefore != null && (
+                      <span className="permission__reason">from {formatTokens(ev.tokensBefore)} tokens</span>
+                    )}
+                  </span>
+                </div>
+              );
             case "tool_result":
               return null;
             case "turn_end":

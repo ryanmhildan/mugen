@@ -43,6 +43,7 @@ function render(ev: ThreadEvent, model: string | undefined, results: Map<string,
     case "turn_end":
       return ev.ok ? null : `(turn ended: ${ev.error ?? "failed"})`;
     case "tool_result":
+    case "compacted":
       return null;
   }
 }

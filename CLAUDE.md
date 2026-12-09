@@ -34,7 +34,9 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     - `claude.ts`: Claude Agent SDK `query()`. `claude-tools.ts` maps Claude
       Code tool inputs (Edit, Write, Bash, ...) to the shared fields; refusals
       come from `result.permission_denials`. Accept edits still lets Claude
-      Code run file commands such as `mkdir`.
+      Code run file commands such as `mkdir`. A `compact_boundary` (from
+      `/compact`, or automatic when the context is full) becomes a
+      `compacted` event, shown as a separator in the transcript.
     - `antigravity.ts` + `acp.ts`: spawns `agy acp` per turn and speaks ACP
       (JSON-RPC lines on stdio): initialize → authenticate (`oauth-personal`)
       → `session/new` or `session/resume` → `session/set_mode` →

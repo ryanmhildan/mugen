@@ -21,10 +21,17 @@ export function toolResultText(content: unknown): string {
   return content == null ? "" : JSON.stringify(content);
 }
 
-function* mapMessage(m: SDKMessage): Generator<AdapterEvent> {
+export function* mapMessage(m: SDKMessage): Generator<AdapterEvent> {
   switch (m.type) {
     case "system":
       if (m.subtype === "init") yield { type: "session", sessionId: m.session_id };
+      if (m.subtype === "compact_boundary") {
+        const meta = m.compact_metadata;
+        yield {
+          type: "event",
+          event: { kind: "compacted", trigger: meta.trigger, ...(meta.pre_tokens ? { tokensBefore: meta.pre_tokens } : {}) },
+        };
+      }
       return;
 
     case "stream_event": {
