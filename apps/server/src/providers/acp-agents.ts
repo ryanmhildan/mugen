@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { PROVIDERS, agentModelId, type ModelOption, type ProviderId, type ProviderStatus } from "@mugen/contracts";
+import { PROVIDERS, agentModelId, modelLabel, type ModelOption, type PermissionMode, type ProviderId, type ProviderStatus } from "@mugen/contracts";
 import { DATA_DIR } from "../db.ts";
 import type { AcpConnection } from "./acp.ts";
 import { acpAdapter, pickMode, probeAcpAgent, sessionModels, sessionModes, setSessionChoice } from "./acp-agent.ts";
@@ -31,6 +31,14 @@ export interface AcpCliAgent {
   update: string[] | null;
   /** What to do in the terminal window, after Sign in. */
   loginNotice: string;
+  /** Install folders to look in before PATH, which an app started earlier may not have. */
+  dirs?: () => string[];
+  /** The agent's own config options for an access level, set when the session offers them. */
+  options?: (mode: PermissionMode) => Record<string, string>;
+  /** Arguments that print the signed-in account as JSON, with an `email`. */
+  whoami?: string[];
+  /** Tells the agent's request to keep a turn's changes from a tool's own request. */
+  keepsChanges?: (toolCall: any) => boolean;
 }
 
 export const ACP_CLI_AGENTS: AcpCliAgent[] = [
@@ -46,6 +54,12 @@ export const ACP_CLI_AGENTS: AcpCliAgent[] = [
     logout: ["logout"],
     update: ["update"],
     loginNotice: "Finish signing in to Kiro in the terminal window, then press Refresh.",
+    dirs: () => (process.env.LOCALAPPDATA ? [join(process.env.LOCALAPPDATA, "Kiro-Cli")] : []),
+    // Autopilot runs tools without asking; only full access keeps it on.
+    options: (mode) => ({ autopilot: mode === "bypassPermissions" ? "on" : "off" }),
+    whoami: ["whoami", "--format", "json"],
+    // After the edits, Kiro asks once more whether to keep them ("Review changes").
+    keepsChanges: (call) => typeof call?.toolCallId === "string" && call.toolCallId.startsWith("turn_approval"),
   },
   {
     id: "grok",
@@ -81,7 +95,7 @@ const label = (id: ProviderId) => PROVIDERS.find((p) => p.id === id)?.label ?? i
 
 export async function locateAcpAgent(agent: AcpCliAgent): Promise<{ bin: string; version: string | null } | null> {
   const configured = getProviderSettings(agent.id).binaryPath || process.env[agent.pathEnv];
-  for (const bin of configured ? [configured] : installCandidates(agent.cli)) {
+  for (const bin of configured ? [configured] : installCandidates(agent.cli, agent.dirs?.() ?? [])) {
     const result = await run(bin, agent.versionArgs, 15_000);
     if (result.notFound) continue;
     return { bin, version: parseVersion(result.stdout + result.stderr) };
@@ -104,7 +118,13 @@ const DEFAULT_MODEL = "default";
 
 /** The models a session offered, as Mugen models; one "default" when it offered none. */
 export function modelsFromOffer(id: ProviderId, session: any): ModelOption[] {
-  const models = sessionModels(session).map((m) => ({ id: `${id}:${m.id}`, label: m.name, provider: id, efforts: [] }));
+  // Kiro names its models by their ids (claude-sonnet-4.5): make those readable.
+  const models = sessionModels(session).map((m) => ({
+    id: `${id}:${m.id}`,
+    label: m.name === m.id ? modelLabel(m.id) : m.name,
+    provider: id,
+    efforts: [],
+  }));
   return models.length ? models : [{ id: `${id}:${DEFAULT_MODEL}`, label: `${label(id)} default`, provider: id, efforts: [] }];
 }
 
@@ -126,6 +146,13 @@ export function acpCliAdapter(agent: AcpCliAgent): ProviderAdapter {
       const mode = modes.length ? pickMode(modes, input.permissionMode, current) : undefined;
       // Without a plan mode, plan still refuses every permission request.
       if (mode && mode !== current) await setSessionChoice(conn, sessionId, offer, "mode", mode);
+      const offered: any[] = Array.isArray(offer?.configOptions) ? offer.configOptions : [];
+      for (const [configId, value] of Object.entries(agent.options?.(input.permissionMode) ?? {})) {
+        const option = offered.find((o) => o?.id === configId);
+        if (option && option.currentValue !== value) {
+          await conn.request("session/set_config_option", { sessionId, configId, value });
+        }
+      }
       const model = agentModelId(input.model);
       const models = sessionModels(offer);
       if (model !== DEFAULT_MODEL && (models.length === 0 || models.some((m) => m.id === model))) {
@@ -135,7 +162,19 @@ export function acpCliAdapter(agent: AcpCliAgent): ProviderAdapter {
     // Accept edits: these agents ask before an edit, so edits are allowed and commands refused.
     answers: { plan: false, default: "ask", acceptEdits: "edits", bypassPermissions: true },
     resume: "auto",
+    keepsChanges: agent.keepsChanges,
   });
+}
+
+/** The account a CLI reports about itself (only its email), or null. */
+async function whoami(bin: string, args: string[]): Promise<string | null> {
+  const result = await run(bin, args, 15_000);
+  try {
+    const email = JSON.parse(result.stdout)?.email;
+    return typeof email === "string" ? email : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -169,11 +208,12 @@ export async function checkAcpAgent(agent: AcpCliAgent): Promise<ProviderStatus 
     });
     offers.set(agent.id, session);
     const models = modelsFromOffer(agent.id, session);
+    const account = agent.whoami ? await whoami(found.bin, agent.whoami) : null;
     const offered = sessionModels(session).length;
     return {
       ...base,
       signedIn: true,
-      account: null,
+      account,
       plan: offered ? `${offered} model${offered === 1 ? "" : "s"}` : null,
       message: offered ? null : `${label(agent.id)} offers no models to choose from; it uses its default one.`,
       models,

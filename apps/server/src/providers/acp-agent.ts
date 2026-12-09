@@ -30,6 +30,11 @@ export interface AcpAgentSpec {
    * session/load, whose replay of the old conversation is not shown again.
    */
   resume?: "resume" | "auto";
+  /**
+   * A request to keep the changes of the whole turn (Kiro's "Review changes"),
+   * sent after the edits were each allowed: kept at every level but plan.
+   */
+  keepsChanges?(toolCall: any): boolean;
 }
 
 type PermissionOption = { optionId: string; kind: string };
@@ -226,6 +231,20 @@ export function acpAdapter(spec: AcpAgentSpec): ProviderAdapter {
         if (method !== "session/request_permission") throw new Error(`Not supported: ${method}`);
         const options: PermissionOption[] = params?.options ?? [];
         const pick = (kinds: string[]) => options.find((o) => kinds.includes(o.kind));
+        if (spec.keepsChanges?.(params?.toolCall)) {
+          const keep = input.permissionMode !== "plan";
+          push({
+            type: "event",
+            event: {
+              kind: "permission",
+              title: "Keep the changes of this turn",
+              outcome: keep ? "allowed" : "denied",
+              reason: keep ? "Each edit was already allowed" : "Not allowed by this thread's access level",
+            },
+          });
+          const option = options.find((o) => (keep ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"]).includes(o.kind));
+          return option ? { outcome: { outcome: "selected", optionId: option.optionId } } : { outcome: { outcome: "cancelled" } };
+        }
         const raw = params?.toolCall ? merge(params.toolCall) : undefined;
         const call = raw ? describeAcpTool(raw) : undefined;
         // Show the call before the question or the refusal, as it arrives first in Claude too.
@@ -384,8 +403,11 @@ export function sessionModes(session: any): AcpChoice[] {
 }
 
 /**
- * Sets a session's model or mode the way the agent offered it. After a resume
- * there is no session/new answer to go by, so config options are tried first.
+ * Sets a session's model or mode the way the agent offered it. An agent that
+ * answers with config options gets set_config_option even when this one is
+ * missing: Kiro can answer session/new before its model list has loaded and
+ * has no session/set_model. After a resume there is no answer to go by, so
+ * config options are tried first there too.
  */
 export async function setSessionChoice(conn: AcpConnection, sessionId: string, session: any, kind: "model" | "mode", value: string): Promise<void> {
   const option = configOption(session, kind);
@@ -397,7 +419,7 @@ export async function setSessionChoice(conn: AcpConnection, sessionId: string, s
     await conn.request("session/set_config_option", { sessionId, configId: option.id, value });
     return;
   }
-  if (session) {
+  if (session && !Array.isArray(session.configOptions)) {
     await legacy();
     return;
   }
@@ -427,12 +449,34 @@ export async function probeAcpAgent(
 ): Promise<{ init: any; session: any }> {
   const conn = new AcpConnection(bin, args, cwd, options.env ?? {});
   let timer: NodeJS.Timeout | undefined;
+  let lateOptions: any[] | undefined;
+  let gotModels: () => void = () => {};
+  const late = new Promise<void>((resolve) => {
+    gotModels = resolve;
+    setTimeout(resolve, 5_000);
+  });
+  conn.onNotification = (method, params) => {
+    const u = params?.update;
+    if (method === "session/update" && u?.sessionUpdate === "config_option_update" && Array.isArray(u.configOptions)) {
+      lateOptions = u.configOptions;
+      if (configOption({ configOptions: lateOptions }, "model")) gotModels();
+    }
+  };
   try {
     return await Promise.race([
       (async () => {
         const init = await conn.request("initialize", ACP_CLIENT);
         await options.authenticate?.(conn, init);
         const session = await conn.request("session/new", { cwd, mcpServers: [] });
+        // The model list can follow in a config_option_update (Kiro, right after it starts).
+        if (Array.isArray(session.configOptions) && !configOption(session, "model")) {
+          await late;
+          if (lateOptions) session.configOptions = lateOptions;
+        }
+        // Agents that keep a session list (Kiro) would list every check as a new session.
+        if (init?.agentCapabilities?.sessionCapabilities?.delete) {
+          await conn.request("session/delete", { sessionId: session.sessionId }).catch(() => undefined);
+        }
         return { init, session };
       })(),
       new Promise<never>((_, reject) => {

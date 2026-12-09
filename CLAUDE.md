@@ -96,10 +96,26 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
       allows read and edit requests and refuses the rest (`"edits"`), full
       access allows. Grok authenticates with `cached_token` (from
       `grok login`) or `xai.api_key` (the user's own `XAI_API_KEY`), with
-      `_meta.headless`. None of the three had been run for real when this
-      was written (not installed here); `test/acp-agents.test.ts` drives the
-      table against `test/fixtures/fake-acp-agent.mjs`. Muse signs in inside
-      the CLI (`/login`) and has no known update command.
+      `_meta.headless`. `test/acp-agents.test.ts` drives the table against
+      `test/fixtures/fake-acp-agent.mjs`. Muse signs in inside the CLI
+      (`/login`) and has no known update command.
+    - Kiro, as run for real (kiro-cli 3.10.0, Windows): installed in
+      `%LOCALAPPDATA%\Kiro-Cli`; `whoami --format json` gives the account's
+      email. Everything is `configOptions`: mode (`vibe` = Default, `plan`,
+      spec and custom agents), model (`auto`, `claude-sonnet-4.5`,
+      `claude-haiku-4.5`, ...; ids double as names, so `modelLabel` makes
+      them readable) and `autopilot` (on = runs tools without asking; set
+      off except at full access). v3 has no `session/set_model`, and
+      right after it starts `session/new` can answer before the model list
+      has loaded (it follows as `config_option_update`), so an agent with
+      config options always gets `set_config_option` and the check waits up
+      to 5 s for the models. Kiro asks permissions in parallel, then once
+      more for the whole turn ("Review changes", toolCallId
+      `turn_approval_*`, `keepsChanges`): kept at every level but plan,
+      recorded as a permission event. Resume is `session/load`. Kiro keeps
+      a session list, so the Settings check deletes its empty session
+      (`session/delete`). Small models (Claude Haiku 4.5 here) sometimes invent paths
+      like `/workspace/x` (written to `C:\workspace`).
     - `codex.ts`: spawns `codex app-server` per turn and reuses the JSON-RPC
       line client in `acp.ts` (app-server accepts the same framing):
       `initialize` → `initialized` → `thread/start` or `thread/resume`
@@ -376,5 +392,6 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 6. ✅ Approval UI ("ask" mode via `canUseTool`), file diffs, git.
 7. ✅ Electron shell, installer, Mugen branding.
 8. ✅ OpenCode on a shared ACP adapter.
-9. Kiro, Grok Build and Muse Code on the same adapter (built and tested
-   against a fake agent; not yet run against the real CLIs).
+9. Kiro, Grok Build and Muse Code on the same adapter. Kiro is checked
+   with real turns at every access level; Grok Build and Muse Code only
+   against the fake agent so far.

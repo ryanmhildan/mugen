@@ -41,6 +41,18 @@ async function prompt(sessionId) {
     verdicts.push(`${kind}:${allowed ? "yes" : "no"}`);
     update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: id, status: allowed ? "completed" : "failed", rawOutput: { output: allowed ? "done" : "rejected" } });
   }
+  // Like Kiro: once more, for the turn's changes as a whole.
+  if (verdicts.includes("edit:yes")) {
+    const answer = await ask("session/request_permission", {
+      sessionId,
+      toolCall: { toolCallId: "turn_approval_1", status: "pending", title: "Review changes" },
+      options: [
+        { optionId: "accept", kind: "allow_once", name: "Accept changes" },
+        { optionId: "reject", kind: "reject_once", name: "Reject changes" },
+      ],
+    });
+    verdicts.push(`keep:${answer?.outcome?.optionId === "accept" ? "yes" : "no"}`);
+  }
   update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `calls=${calls.join(",")} verdicts=${verdicts.join(",")}` } });
   return { stopReason: "end_turn", usage: { outputTokens: 7 } };
 }
@@ -61,6 +73,13 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
     result = { protocolVersion: 1, agentCapabilities: { loadSession: true }, authMethods: [{ id: "cached_token", name: "Cached" }] };
   } else if (msg.method === "session/new") {
     result = session;
+    if (process.env.FAKE_LATE_MODELS) {
+      // Like Kiro right after it starts: config options, the models a moment later.
+      const mode = { id: "mode", category: "mode", currentValue: "default", options: [{ value: "default", name: "Default" }] };
+      const model = { id: "model", category: "model", currentValue: "m1", options: [{ value: "m1", name: "m1" }, { value: "big-model-2", name: "big-model-2" }] };
+      result = { sessionId: "fake-1", configOptions: [mode] };
+      setTimeout(() => update("fake-1", { sessionUpdate: "config_option_update", configOptions: [mode, model] }), 200);
+    }
   } else if (msg.method === "session/load") {
     // A load replays the conversation so far.
     update(p.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "OLD REPLY" } });

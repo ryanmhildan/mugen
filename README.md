@@ -32,8 +32,8 @@ Each one runs through its own official CLI and your own sign-in, so Mugen
 never sees a token or a password. Through OpenCode you can also use models
 from providers that sell API keys (Groq, OpenRouter, any OpenAI-compatible
 service): the key stays in OpenCode's config, not in Mugen. **Kiro**,
-**Grok Build** and **Muse Code** run through the same ACP adapter; they are
-new and still experimental.
+**Grok Build** and **Muse Code** run through the same ACP adapter (Grok Build
+and Muse Code are still experimental).
 
 ### Research → Review → Execute
 
@@ -201,7 +201,8 @@ it).
 
 - [x] Claude, Antigravity and Codex adapters with streaming and resume
 - [x] OpenCode on a shared ACP adapter, with the models set up in it
-- [x] Kiro, Grok Build and Muse Code on the same adapter (experimental)
+- [x] Kiro on the same adapter
+- [ ] Grok Build and Muse Code checked with their real CLIs
 - [x] Shared event model for tool calls, diffs and permissions
 - [x] Switch provider mid-thread, Research → Review → Execute
 - [x] Import Claude Code sessions
