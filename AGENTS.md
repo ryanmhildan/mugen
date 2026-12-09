@@ -1,0 +1,319 @@
+# Mugen
+
+One desktop for coding agents (Codex, Antigravity, ...) on the user's own
+subscriptions. A portfolio project inspired by T3 Code, built from scratch, with
+its own name and logo. It is not a fork: do not copy T3 Code's code or branding.
+
+## Run
+
+```powershell
+npm install
+npm run dev        # server on 127.0.0.1:4870, web on http://localhost:5180
+npm run typecheck
+npm test           # node:test via tsx: apps/server/test, apps/web/test
+npm run desktop    # build apps/desktop/out and open the Electron app
+npm run dist       # installer in apps/desktop/release (NSIS on Windows)
+```
+
+Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
+
+## Layout
+
+- `packages/contracts`: the wire types between server and clients
+  (`ClientMessage`, `ServerMessage`, `ThreadEvent`). Clients never see a
+  provider's native messages. Every tool call carries a shared `tool` kind
+  (read, edit, execute, search, fetch, think, agent, other), `paths`,
+  `command` and `diffs` (`FileDiff`); `permission` events record what the
+  access level allowed or refused. Events stored before stage 3 lack these
+  fields, so readers must treat them as optional.
+- `apps/server`: Node + `ws` + `node:sqlite`.
+  - `orchestrator.ts` runs turns, persists `ThreadEvent`s, broadcasts them.
+  - `providers/*.ts`: one adapter per provider, each turns its own protocol
+    into `AdapterEvent`s (`providers/types.ts`). The orchestrator must not
+    branch on provider names.
+    - `claude.ts`: Codex Agent SDK `query()`. `claude-tools.ts` maps Codex
+      Code tool inputs (Edit, Write, Bash, ...) to the shared fields; refusals
+      come from `result.permission_denials`. Accept edits still lets Codex
+      Code run file commands such as `mkdir`. A `compact_boundary` (from
+      `/compact`, or automatic when the context is full) becomes a
+      `compacted` event, shown as a separator in the transcript.
+    - `antigravity.ts` + `acp.ts`: spawns `agy acp` per turn and speaks ACP
+      (JSON-RPC lines on stdio): initialize → authenticate (`oauth-personal`)
+      → `session/new` or `session/resume` → `session/set_mode` →
+      `session/set_model` → `session/prompt`. Effort is part of the model id
+      (`gemini-4-neon-high`). Access maps to agy modes: plan → `plan`,
+      acceptEdits → `auto` + refuse permission requests, full access → `auto`
+      + allow them. agy's own `auto` mode decides which commands need a
+      request (it ran `git init` without one). Diffs arrive in the completed
+      `tool_call_update` content, with paths like `/C:/...`.
+    - `agy` must be 1.5.1 or newer (`agy update`). Lookup order: binary path
+      from Settings, `MUGEN_AGY_PATH`, `%LOCALAPPDATA%\agy\bin`,
+      `~/.local/bin`, PATH.
+    - `codex.ts`: spawns `codex app-server` per turn and reuses the JSON-RPC
+      line client in `acp.ts` (app-server accepts the same framing):
+      `initialize` → `initialized` → `thread/start` or `thread/resume`
+      (Codex thread id = `providerSessionId`) → `turn/start` with `effort`;
+      the turn ends on `turn/completed`. Access maps to sandbox + approval
+      policy: plan → `read-only`/`never`, Ask first →
+      `workspace-write`/`untrusted` (questions arrive as
+      `item/commandExecution/requestApproval` and
+      `item/fileChange/requestApproval`, answered `accept`/`decline`),
+      acceptEdits → `workspace-write`/`on-request` + decline, full access →
+      `danger-full-access`/`never`. Items map to tool calls: commandExecution
+      (shown without the `powershell.exe -Command` wrapper, from
+      `commandActions`), fileChange (unified diff → `FileDiff`), mcpToolCall,
+      webSearch, collabAgentToolCall; contextCompaction becomes a
+      `compacted` event. The workspace sandbox blocks writes to
+      `.git`, so `git add` fails there unless access is full. Protocol types:
+      `codex app-server generate-ts --out <dir>`. Lookup order: binary path
+      from Settings, `MUGEN_CODEX_PATH`, the npm package's vendored binary,
+      `~/.local/bin`, PATH, then the newest copy the Codex desktop app keeps
+      in `%LOCALAPPDATA%\OpenAI\Codex\bin\<build>\codex.exe` (that copy
+      updates with the app, so Update only says so).
+    - `registry.ts`: Settings → Providers. Checks each CLI (`Codex --version`,
+      `Codex auth status`; `agy --version`, ACP `authenticate`, plan from
+      `_meta.antigravity.tier.name`; `codex --version`, app-server
+      `account/read` for the ChatGPT plan) and runs actions. Sign in opens the
+      CLI's own login in a terminal window (`Codex auth login`;
+      `codex login`; `agy`, where the user types `/logout` to switch
+      account). Sign out runs `Codex auth logout` or `codex logout`; update
+      runs `<cli> update`. Settings (enabled,
+      display name, binary path) live in the `settings` table; a provider
+      that is turned off can't start turns.
+- Switching a thread to another provider's model records a `handoff` event,
+  clears `providerSessionId` and sets the new provider. Whenever a turn starts
+  without a provider session in a thread that has history, `handoff.ts`
+  prepends the transcript so far (`transcriptContext`, capped at 60k chars,
+  keeping the first message and the most recent ones). A message that starts
+  with a `/command` stays first and the transcript follows it (it becomes
+  part of the command's arguments), so Codex still expands it. The
+  transcript the user sees keeps the plain message.
+- Images (`attachments.ts`): `turn.send` carries `images` (base64,
+  `ImageUpload`). The server checks the bytes (PNG, JPEG, GIF, WebP; at most
+  `MAX_IMAGES` of `MAX_IMAGE_BYTES`), stores them in
+  `<MUGEN_HOME>/attachments/<threadId>/<id>.<ext>` and records only
+  `{id, name, mimeType}` on the user event. The HTTP server serves them at
+  `/attachments/<threadId>/<id>` (Vite proxies that path in dev); deleting a
+  thread removes its folder. Adapters get `TurnInput.images`: Codex as image
+  blocks in a one-message streaming prompt (`claudeMessage`), agy as ACP
+  `image` blocks (`acpPrompt`), Codex as `localImage` paths (`codexInput`).
+  The composer (`draftImages.ts`, `images.ts`) takes paste, drop and the
+  attach button.
+- Project folder (`FolderPicker` in `App.tsx`): a menu of recent folders
+  (`recentFolders` in `format.ts`: the last one used, then the folders of
+  recently active threads, a worktree thread counting as its repository),
+  "Choose a different folder…" and "Type a path…". The dialog is Electron's
+  `dialog.showOpenDialog` in the desktop app (`chooseFolder` on the bridge,
+  IPC `mugen:folder:choose`); in a browser the server opens the system's own
+  (`folderDialog.ts`, `folder.choose` → `folder.chosen`): on Windows the
+  modern IFileOpenDialog through PowerShell (C# compiled by `Add-Type`; a
+  Windows test compiles it), `osascript` on macOS, `zenity` or `kdialog` on
+  Linux. Without one, the menu falls back to typing the path.
+- @-mentions (`files.ts`, `mention.ts`, `useMentions.ts`): typing `@word`
+  in the composer sends `files.search` for the thread's folder (the chosen
+  folder on the new-thread screen). The server lists files with
+  `git ls-files --cached --others --exclude-standard` (ignored files left
+  out), or walks the folder skipping `node_modules`, `dist` and the like,
+  caches the list for 10 s and ranks it (`rankFiles`: file name, then path,
+  then letters in order). Picking a file writes `@path` (quoted when it has
+  spaces) into the message; agents get it as plain text and open the file
+  themselves.
+- Slash commands (`slash.ts`, `useSlash.ts`, server `commands.ts`): a
+  message that starts with `/` opens a menu while the caret is in its first
+  word. Mugen's own commands act at once and send nothing: `/new`,
+  `/changes`, and `/plan`, `/ask`, `/edits`, `/full` for the access level.
+  For Codex models the menu adds `/compact` (once the thread has a session)
+  and Codex's custom commands and skills, which `commands.list` reads
+  from `<cwd>/.Codex/{commands,skills}` and the user's Codex config
+  (`CLAUDE_CONFIG_DIR`; a project command wins over a user one of the same
+  name). Picking one writes `/name ` into the message and Codex
+  expands it when the turn runs. Agent commands are left out during
+  research and review, where the message is wrapped.
+- Import (`importer.ts`): lists `~/.Codex/projects/<folder>/<id>.jsonl`
+  (or `CLAUDE_CONFIG_DIR`) by peeking at the first and last 256 KB, and
+  converts a whole file into events: typed user text (without
+  `<system-reminder>`, task notifications or meta lines; `/commands`
+  tidied), assistant text, tool calls and results. Sidechains and thinking
+  are skipped. Title: `custom-title`, else `ai-title`, else the first
+  message. The cwd is the latest one in the file, because sessions can move.
+  The thread keeps `importedFrom`; its first turn resumes with
+  `forkSession`, so Codex's original session file is never changed.
+  `thread_sessions` (db.ts) keeps every provider session a thread has held,
+  including ones it dropped when switching provider, so the import list
+  never offers a session that already belongs to a thread.
+  Mugen only reads these files.
+- Research → Review → Execute (`thread.flow`): the thread starts on the
+  research model in plan mode, and messages are wrapped in `researchPrompt`.
+  A research turn that ends ok and wrote text moves to `review`; the UI then
+  shows the review card. `flow.execute` switches to the execute model with its
+  access level and sends `executePrompt(note)`; after that turn the flow is
+  `done`. A message sent during review goes back to research.
+- Ask first (access `default`): adapters call `input.askPermission`, which the
+  orchestrator turns into a `PermissionRequest` on `thread.waiting`; the UI
+  answers with `permission.answer`. Codex asks through `canUseTool`; agy runs
+  in its `default` mode and forwards `session/request_permission`. Every
+  answer is stored once as a `permission` event.
+- Git (`git.ts`): runs the user's own `git` in the thread's folder. Status is
+  porcelain v1 (`-z --branch`); a file diff is `HEAD:<path>` against the disk
+  (300 KB cap, binary check, path must stay inside the folder); commit is
+  `add -A` + `commit`. Mugen never pushes. In a folder without git, the
+  Changes panel lists the edits agents made in the thread.
+- Worktrees (`worktree.ts`): `thread.create` with `worktree: true` runs
+  `git worktree add -b mugen/<first 8 of id> <path> HEAD`, with the path in
+  `<MUGEN_HOME>/worktrees/<repo>-<hash>/<short id>`. `thread.worktree` keeps
+  repo, path, branch and base branch; `thread.cwd` is the same subfolder
+  inside the worktree (from `rev-parse --show-prefix`), so git, diffs and the
+  agent all work there. The UI shows the repo's name (`threadProject`), the
+  branch in the composer footer, and offers the chip only when `folder.info`
+  says the folder is in a repo (a repo without a commit gets an error on
+  create). Deleting the thread
+  runs `git worktree remove` without `--force`: a worktree with uncommitted
+  changes is kept and the notice says where. The branch is always kept.
+  `worktree.merge` (Changes panel) merges the thread's committed work into
+  its base branch in the repository's own checkout (`merge --no-ff`), only
+  when that checkout is on the base branch and clean; conflicts are undone
+  with `merge --abort`. Mugen never pushes. Settings → Worktrees lists every
+  `mugen/*` branch in the repos of `worktree_repos` (db.ts), and removes a
+  worktree (`--force`) or deletes a branch (`-D`) only when no thread uses it,
+  after the UI confirms what would be lost.
+- `apps/desktop`: Electron shell. `scripts/build.mjs` bundles the server with
+  esbuild into `out/server/index.mjs`, builds the web app into `out/web`,
+  renders `out/icon.png` from the favicon (`scripts/icon.cjs`) and builds
+  `out/main.cjs`. `main.ts` spawns the server with Electron's binary and
+  `ELECTRON_RUN_AS_NODE=1` on port 4871 (fixed, so localStorage keeps its
+  origin; a free port if taken), sets `MUGEN_WEB_DIR` (the server then serves
+  the web app, `static.ts`) and `MUGEN_SYSTEM_CLAUDE=1`: the installer does not
+  ship the SDK's 360 MB Codex binary and uses the user's `Codex`
+  instead. `childEnv()` drops `ELECTRON_RUN_AS_NODE` for agent commands.
+  Server and web are unpacked from the asar (`asarUnpack`); the log is
+  `server.log` in Electron's userData. `--dev` loads Vite on 5180 instead.
+  Updates (`updates.ts`, electron-updater): the GitHub provider in
+  `electron-builder.yml` (`publish`) reads `latest.yml` from the newest
+  release, downloads in the background and installs on restart or quit
+  (silent NSIS, same folder). Checks 10 s after start and every 4 h unless
+  turned off (`updates.json` in userData). The page gets
+  `window.mugenDesktop` (`DesktopBridge` in contracts) from `preload.ts`;
+  IPC answers only the window's own page. Settings → About shows the state
+  and the sidebar a Restart to update button. Only the installed app
+  updates; `MUGEN_UPDATE_CONFIG=<app-update.yml>` points an unpacked build
+  at a test feed (a generic provider on localhost), which never installs on
+  quit. An unpacked build shares the installed app's userData folder.
+- `apps/web`: React + Vite. `useMugen.ts` holds the WebSocket and state.
+  - `src/design/`: the design system. `tokens.css` (colors, type, space,
+    radius, motion), `base.css`, `components.css` + `components.tsx`
+    (Button, IconButton, Input, Field, Switch, Segmented, Badge, Kbd, Spinner,
+    Popover, MenuItem, Logo, ProviderMark, DiffView). `diff.ts` is the line diff. Catalog page at `#/design`.
+  - `src/app/`: workspace screens (Sidebar, Composer, Pickers, Transcript,
+    PermissionCard, ChangesPanel, ImportScreen; `providers.ts` gives provider
+    names and on/off) and `app.css` for their layout.
+  - Settings at `#/settings/<section>` (`Settings.tsx` holds the nav and
+    Providers; `SettingsPages.tsx` the rest): General, Appearance, Chat,
+    Diffs, Providers, Worktrees, Archive, About. Device preferences live in
+    localStorage (`prefs.ts`, key `mugen.prefs`); `useApplyPrefs` puts the
+    appearance ones on `<html>` as `data-theme`, `data-accent`, `data-size`,
+    `data-width`, `data-diff-colors`, `data-diff-wrap`, which `tokens.css`
+    reads (the light theme is a token block too). New threads take their
+    model, effort and access from the prefs. `notify.ts` shows desktop
+    notifications (turn finished, permission asked) only while Mugen is in
+    the background. Archive is `thread.archive` (`archived_at` column; a
+    running thread can't be archived); archived threads leave the sidebar
+    and are restored from Settings → Archive. About asks `server.info`.
+
+## Design rules
+
+- Style only through tokens: no raw colors, sizes or radii outside `tokens.css`
+  (provider brand colors are tokens too).
+- Reuse a primitive from `design/components.tsx` before writing a new one; add
+  new primitives there and show them on the `#/design` page.
+- Identity: near-black neutrals without a tint and the `Logo` primitive (one
+  unbroken loop, 無限). Two styles (`prefs.style`, `data-style` on `<html>`):
+  Winter (default: snow-white accent with dark text, ink in the light theme;
+  silver mark; snow and frost on the chat bar) and Night (the same black with
+  the wisteria accent and mark). Picking a style sets its accent; the accent
+  swatches can still override it. Saved wisteria moved to snow once
+  (`mugen.palette` in localStorage). Keep the T3 name, logo and assets out of
+  it, and other products' logos too.
+- Layout: the sidebar sits on the window background, the main screen is a
+  panel set into it (`--bg-panel`). The composer is a shell with the context
+  chips (folder, flow, worktree, branch) on top and the message box below:
+  attach and model on the left, access and send on the right. The new-thread
+  screen shows the mark and a question in the middle and the composer at the
+  bottom. In Winter, `Snowfall` (a canvas) falls in a strip above the
+  composer and, with `pile`, lands on its top edge as a thin drift that
+  settles (`--snow`, `--snow-pile`). The canvas reaches `--snow-corner` (the
+  shell's radius) into the shell, so the drift stays on the flat top and
+  follows the rounded corners only a little way down. The bar gets frost:
+  `Frost` (a still canvas: speckles and needles growing from the right and
+  top-right edges, `--frost-crystal`) under the message box's content, plus
+  `--frost*` gradients and a brighter top rim. Snow is a switch in Appearance, hides while a card or the
+  @-menu sits above the composer, and never runs when the system asks for
+  reduced motion. Model and flow pickers open to the right of their trigger.
+- Provider marks are the vendors' own logos (`design/marks/*.svg`, from
+  LobeHub Icons, MIT), only to show which agent is in use. They are not part
+  of Mugen's own identity and keep their own colors.
+- Don't show controls that do nothing yet (voice): add them with their
+  feature.
+
+## Tests
+
+- `node:test` with `tsx`, no extra test framework. Tests need no agent, no
+  network and no sign-in: they cover pure mapping code and use temp folders.
+- `test/setup.ts` (loaded with `--import` before every test file) points
+  `MUGEN_HOME` and `CLAUDE_CONFIG_DIR` at fresh temp folders, because
+  `db.ts` and `importer.ts` read them when they load (`codex.ts` loads
+  `db.ts` too). Tests must never open the user's own `~/.mugen`.
+- `git.test.ts` makes a temp repo with its own user config, so it runs on CI.
+- `.github/workflows/ci.yml`: typecheck, test and web build on Windows and
+  Ubuntu (Electron's binary download is skipped there). `release.yml` builds
+  the installers (see Releases).
+
+## Releases
+
+- Version in every `package.json` and `MUGEN_VERSION` (contracts).
+- `npm run dist` builds the installer for the current OS in
+  `apps/desktop/release` (unsigned): `Mugen-Setup-<version>.exe` on Windows,
+  `Mugen-<version>-x86_64.AppImage` and `Mugen-<version>-amd64.deb` on Linux.
+- To release: bump the version, write `docs/releases/v<version>.md` (no
+  checksum section), commit, push, then push the tag `v<version>`.
+  `.github/workflows/release.yml` checks that the tag matches the version,
+  runs typecheck and tests, builds on Windows and Ubuntu (`xvfb-run` for the
+  icon) and opens a draft release with the installers, `.blockmap`,
+  `latest.yml`, `latest-linux.yml` and a generated Checksums section. The
+  user reviews and publishes the draft. Run the workflow by hand to build
+  without a release (artifacts only). The updater of every installed copy
+  reads `latest*.yml` from the newest published release. v0.1.0 has no
+  updater, so its users download v0.2.0 by hand once.
+- Linux: the AppImage updates itself; on Ubuntu 24.04 and newer an AppImage
+  can't use Chromium's sandbox and aborts at start unless run with
+  `--no-sandbox`, so the `.deb` is the one to recommend there. The build
+  renders the icon with `--no-sandbox` on Linux for the same reason. Paths
+  are compared with `realpathSync.native` (Windows runners use 8.3 temp names).
+  Sign in opens the first terminal found (`x-terminal-emulator`,
+  `gnome-terminal`, `konsole`, `xfce4-terminal`, `xterm`; Terminal on macOS,
+  `terminalLaunch` in `cli.ts`).
+- `.gitattributes` keeps text files LF everywhere.
+
+## Rules
+
+- **Never touch credentials.** Mugen must not read, store or forward Codex,
+  Google or OpenAI tokens (never open `~/.codex/auth.json`), and must not offer
+  its own Claude.ai login. Codex runs through
+  `@anthropic-ai/Codex-agent-sdk`, which uses the user's own `Codex auth login`
+  (or their `ANTHROPIC_API_KEY`). Antigravity runs through the official
+  `agy acp`, Codex through the official `codex app-server` with the user's
+  `codex login`. Anthropic does not allow third-party apps to offer Claude.ai login.
+- The server binds to 127.0.0.1 and checks the WebSocket Origin. Remote access
+  needs authentication before it is opened up.
+- Dev server uses `node --watch --import tsx`; `tsx watch` hung at startup when
+  launched from the Codex preview pane.
+
+## Stages
+
+1. ✅ Server, threads in SQLite, Codex adapter, streaming web UI, resume.
+2. ✅ Antigravity adapter: ACP client over `agy acp`, Gemini 4 Neon/Carbon/Hydrogen.
+3. ✅ Shared event model for tool calls, permission requests and diffs.
+4. ✅ Switch provider mid-thread (hand the transcript over as context), plus a
+   Research → Review → Execute mode.
+5. ✅ Import Codex sessions from `~/.Codex/projects/<folder>/<id>.jsonl`.
+6. ✅ Approval UI ("ask" mode via `canUseTool`), file diffs, git.
+7. ✅ Electron shell, installer, Mugen branding.

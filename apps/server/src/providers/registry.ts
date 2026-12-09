@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import {
   PROVIDERS,
+  setProviderModels,
   type ProviderAction,
   type ProviderId,
   type ProviderInfo,
@@ -12,6 +13,7 @@ import { AcpConnection } from "./acp.ts";
 import { AGY_MIN_VERSION, locateAgy } from "./antigravity.ts";
 import { isDesktopCopy, locateCodex, openCodex } from "./codex.ts";
 import { installCandidates, openTerminal, parseVersion, run, versionAtLeast } from "./cli.ts";
+import { listOpenCodeModels, locateOpenCode } from "./opencode.ts";
 import { getProviderSettings, updateProviderSettings } from "./settings.ts";
 
 // Settings → Providers: what is installed, who is signed in, and the actions
@@ -183,10 +185,35 @@ async function checkCodex(): Promise<ProviderStatus> {
   }
 }
 
+async function checkOpenCode(): Promise<ProviderStatus> {
+  const found = await locateOpenCode();
+  if (!found) {
+    setProviderModels("opencode", []);
+    return empty("OpenCode was not found. Install it, or set its path below.");
+  }
+  // Only the model ids: which providers work, never their keys.
+  const models = await listOpenCodeModels(found.bin);
+  setProviderModels("opencode", models);
+  const vendors = [...new Set(models.map((m) => m.id.slice("opencode:".length).split("/")[0]))];
+  return {
+    installed: true,
+    version: found.version,
+    binary: found.bin,
+    compatible: true,
+    signedIn: models.length > 0,
+    account: vendors.length ? vendors.join(", ") : null,
+    plan: models.length ? `${models.length} model${models.length === 1 ? "" : "s"}` : null,
+    message: models.length ? null : "OpenCode has no models yet. Sign in to a provider, or add one to opencode.json.",
+    checkedAt: now(),
+    models,
+  };
+}
+
 const CHECKS: Record<ProviderId, () => Promise<ProviderStatus>> = {
   claude: checkClaude,
   antigravity: checkAntigravity,
   codex: checkCodex,
+  opencode: checkOpenCode,
 };
 
 export class ProviderRegistry {
@@ -274,6 +301,16 @@ export class ProviderRegistry {
         await this.refresh([id]);
         return;
       }
+      if (id === "opencode") {
+        // Both ask which provider, inside OpenCode's own prompts.
+        openTerminal(bin, ["auth", action === "signIn" ? "login" : "logout"]);
+        this.notice(
+          action === "signIn"
+            ? "Pick a provider and sign in or paste its key in the terminal window, then press Refresh."
+            : "Pick the provider to sign out of in the terminal window, then press Refresh.",
+        );
+        return;
+      }
       // agy signs in, switches and signs out inside its own CLI.
       openTerminal(bin, []);
       this.notice(
@@ -291,7 +328,7 @@ export class ProviderRegistry {
     }
     this.busy.set(id, "update");
     this.publish();
-    const result = await run(bin, ["update"], 5 * 60_000);
+    const result = await run(bin, [id === "opencode" ? "upgrade" : "update"], 5 * 60_000);
     this.busy.delete(id);
     this.publish();
     if (!result.ok) {

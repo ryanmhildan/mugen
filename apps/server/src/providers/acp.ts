@@ -42,8 +42,8 @@ export class AcpConnection {
     throw new AcpError(`Method not supported: ${method}`, -32601);
   };
 
-  constructor(command: string, args: string[], cwd: string) {
-    this.child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: childEnv() });
+  constructor(command: string, args: string[], cwd: string, env: Record<string, string> = {}) {
+    this.child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: { ...childEnv(), ...env } });
     this.child.stderr.setEncoding("utf8");
     this.child.stderr.on("data", (chunk: string) => {
       this.stderr = (this.stderr + chunk).slice(-4000);

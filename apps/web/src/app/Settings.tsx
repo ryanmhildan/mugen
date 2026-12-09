@@ -107,7 +107,7 @@ export function SettingsScreen(props: {
   );
 }
 
-const CLI_NAMES: Record<ProviderId, string> = { claude: "claude", antigravity: "agy", codex: "codex" };
+const CLI_NAMES: Record<ProviderId, string> = { claude: "claude", antigravity: "agy", codex: "codex", opencode: "opencode" };
 
 function useNow(ms = 30_000) {
   const [now, setNow] = useState(Date.now());
@@ -258,6 +258,8 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
             hint={
               info.id === "antigravity"
                 ? "Signing in, switching and signing out happen in the Antigravity CLI window."
+                : info.id === "opencode"
+                  ? "OpenCode signs in to each provider, or keeps its API key, in its own terminal prompts. Mugen only lists the models it offers."
                 : info.id === "codex"
                   ? "Signing in happens through codex login, with your ChatGPT account. Mugen never sees your credentials."
                   : "Signing in happens in the Claude Code login window. Mugen never sees your credentials."
@@ -277,7 +279,7 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
               {s?.signedIn ? (
                 <>
                   <Button size="sm" disabled={!s.compatible || busy !== null} onClick={() => act("signIn")}>
-                    Change account
+                    {info.id === "opencode" ? "Add provider" : "Change account"}
                   </Button>
                   <Button
                     size="sm"
@@ -286,6 +288,7 @@ function ProviderCard(props: { info: ProviderInfo; send: Send; expanded: boolean
                     onClick={() => {
                       if (
                         info.id === "antigravity" ||
+                        info.id === "opencode" ||
                         confirm(`Sign out of ${name}? ${info.id === "codex" ? "Codex" : "Claude Code"} will sign out on this computer too.`)
                       ) {
                         act("signOut");

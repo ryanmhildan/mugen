@@ -364,6 +364,9 @@ a.ui-icon-btn {
 :root[data-theme="light"] .ui-provider img[data-mono] {
   filter: invert(1);
 }
+.ui-provider--plain {
+  color: var(--text-secondary);
+}
 
 .ui-input--mono {
   font-family: var(--font-mono);

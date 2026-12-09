@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { ArrowRight, Check, Eye, FilePen, Hand, Search, ShieldOff } from "lucide-react";
 import {
   EFFORTS,
-  MODELS,
+  DYNAMIC_PROVIDERS,
+  allModels,
   PERMISSION_MODES,
   PROVIDERS,
   effortFor,
@@ -48,11 +49,14 @@ export function ModelPicker(props: {
 
   const models = useMemo(
     () =>
-      MODELS.filter(
+      allModels().filter(
         (m) => m.provider === provider && m.label.toLowerCase().includes(query.trim().toLowerCase()),
       ),
-    [provider, query],
+    // providers.list: models of providers like OpenCode arrive with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [provider, query, providers.list],
   );
+  const noEffort = current?.efforts.length === 0;
 
   const toggle = () => {
     if (!open) setProvider(currentProvider);
@@ -76,7 +80,7 @@ export function ModelPicker(props: {
         >
           <ProviderMark provider={currentProvider} size={15} />
           <span className="model-trigger__name">{shortLabel(props.model)}</span>
-          <span className="model-trigger__effort">{effortLabel(effort)}</span>
+          {!noEffort && <span className="model-trigger__effort">{effortLabel(effort)}</span>}
         </button>
       }
     >
@@ -134,7 +138,14 @@ export function ModelPicker(props: {
                   onSelect={() => props.onModel(m.id)}
                 />
               ))}
-              {models.length === 0 && <p className="model-empty">No model matches.</p>}
+              {models.length === 0 && (
+                <p className="model-empty">
+                  {query.trim() || !DYNAMIC_PROVIDERS.includes(provider)
+                    ? "No model matches."
+                    : `${providers.name(provider)} offers no models yet. Sign in to a provider in `}
+                  {!query.trim() && DYNAMIC_PROVIDERS.includes(provider) && <a href="#/settings/providers">Settings</a>}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -146,6 +157,7 @@ export function ModelPicker(props: {
               {shortLabel(props.model)}
             </span>
           </div>
+          {noEffort && <p className="model-empty">This model has no reasoning setting in Mugen.</p>}
           <div role="menu">
             {EFFORTS.filter((e) => current?.efforts.includes(e.id) ?? true).map((e) => (
               <button
@@ -238,7 +250,7 @@ export function FlowPicker(props: {
 }) {
   const [open, setOpen] = useState(false);
   const providers = useProviders();
-  const models = MODELS.filter((m) => providers.enabled(m.provider));
+  const models = allModels().filter((m) => providers.enabled(m.provider));
   const research = findModel(props.setup.research.model);
   const execute = findModel(props.setup.execute.model);
 

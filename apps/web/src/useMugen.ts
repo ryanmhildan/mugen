@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import { setProviderModels } from "@mugen/contracts";
 import type {
   AgentCommand,
   ClaudeSessionInfo,
@@ -115,6 +116,8 @@ function reducer(state: State, action: Action): State {
         live: { ...state.live, [msg.threadId]: (state.live[msg.threadId] ?? "") + msg.text },
       };
     case "providers":
+      // Providers like OpenCode report the models the user's setup offers.
+      for (const p of msg.providers) if (p.status?.models) setProviderModels(p.id, p.status.models);
       return { ...state, providers: msg.providers };
     case "git.status": {
       // A new status makes the file diffs of that thread stale.

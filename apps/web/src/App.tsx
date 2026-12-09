@@ -3,7 +3,7 @@ import { Archive, ClipboardCheck, Folder, FolderOpen, GitBranch, GitCompare, Inf
 import {
   DEFAULT_FLOW,
   PERMISSION_MODES,
-  MODELS,
+  allModels,
   findModel,
   type AgentCommand,
   type Effort,
@@ -358,7 +358,7 @@ function NewThreadScreen(props: {
   useEffect(() => {
     const provider = findModel(model)?.provider;
     if (provider && !providers.enabled(provider)) {
-      const next = MODELS.find((m) => providers.enabled(m.provider));
+      const next = allModels().find((m) => providers.enabled(m.provider));
       if (next) setModel(next.id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -162,6 +162,7 @@ export function DesignPage() {
           <ProviderMark provider="claude" size={16} />
           <ProviderMark provider="antigravity" size={16} />
           <ProviderMark provider="codex" size={16} />
+          <ProviderMark provider="opencode" size={16} />
         </div>
       </Section>
 

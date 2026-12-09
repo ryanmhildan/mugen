@@ -6,7 +6,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { Check } from "lucide-react";
+import { Check, SquareTerminal } from "lucide-react";
 import antigravityLogo from "./marks/antigravity.svg";
 import claudeLogo from "./marks/claude.svg";
 import codexLogo from "./marks/codex.svg";
@@ -235,15 +235,24 @@ export function Logo({ size = 20, label }: { size?: number; label?: string }) {
 }
 
 /** Each provider's own logo, to show which agent a model or thread uses. */
-const PROVIDER_LOGOS: Record<ProviderId, string> = { claude: claudeLogo, antigravity: antigravityLogo, codex: codexLogo };
+const PROVIDER_LOGOS: Partial<Record<ProviderId, string>> = { claude: claudeLogo, antigravity: antigravityLogo, codex: codexLogo };
 /** Logos drawn in one color (white), which the light theme inverts. */
 const MONO_LOGOS = new Set<ProviderId>(["codex"]);
 
 export function ProviderMark({ provider, size = 14 }: { provider: ProviderId; size?: number }) {
+  const logo = PROVIDER_LOGOS[provider];
+  // Agents without a logo here get a plain terminal glyph.
+  if (!logo) {
+    return (
+      <span className="ui-provider ui-provider--plain" aria-hidden>
+        <SquareTerminal size={size} />
+      </span>
+    );
+  }
   return (
     <span className="ui-provider" aria-hidden>
       <img
-        src={PROVIDER_LOGOS[provider]}
+        src={logo}
         width={size}
         height={size}
         alt=""

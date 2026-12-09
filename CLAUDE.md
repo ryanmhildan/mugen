@@ -37,8 +37,17 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
       Code run file commands such as `mkdir`. A `compact_boundary` (from
       `/compact`, or automatic when the context is full) becomes a
       `compacted` event, shown as a separator in the transcript.
-    - `antigravity.ts` + `acp.ts`: spawns `agy acp` per turn and speaks ACP
-      (JSON-RPC lines on stdio): initialize → authenticate (`oauth-personal`)
+    - `acp-agent.ts` + `acp.ts`: the shared ACP adapter (JSON-RPC lines on
+      stdio). `acpAdapter(spec)` runs a turn for any ACP agent; a spec gives
+      the binary, args, env, authenticate, configure (mode and model) and how
+      each access level answers permission requests (`true`, `false` or
+      `"ask"`). Tool call updates are merged per id (`mergeToolCall`) and a
+      call is shown once it leaves `pending` (or when a permission request
+      names it). A turn that ends with 0 output tokens and no reply or tool
+      call is reported as an error (`silentTurn`): OpenCode ends a failed
+      model call that way.
+    - `antigravity.ts`: spawns `agy acp` per turn on the shared adapter:
+      initialize → authenticate (`oauth-personal`)
       → `session/new` or `session/resume` → `session/set_mode` →
       `session/set_model` → `session/prompt`. Effort is part of the model id
       (`gemini-4-neon-high`). Access maps to agy modes: plan → `plan`,
@@ -49,6 +58,27 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     - `agy` must be 1.5.1 or newer (`agy update`). Lookup order: binary path
       from Settings, `MUGEN_AGY_PATH`, `%LOCALAPPDATA%\agy\bin`,
       `~/.local/bin`, PATH.
+    - `opencode.ts`: `opencode acp` on the shared adapter. Models are
+      dynamic: `registry.ts` runs `opencode models` (ids only; never
+      `--verbose`, which prints provider options that can hold API keys)
+      and `setProviderModels` (contracts) makes them `opencode:<vendor>/<id>`
+      with no efforts; they reach the web in `ProviderStatus.models`.
+      `session/new` returns `configOptions`; mode (`build`/`plan`) and model
+      are set with `session/set_config_option`. Access becomes OpenCode
+      permission rules in `OPENCODE_CONFIG_CONTENT` (`openCodeConfig`, on
+      the build and plan agents too, since agent rules win): plan → edit and
+      bash deny, Ask first → ask (forwarded to the card), acceptEdits → edit
+      allow + bash ask, refused by the adapter, full access → allow. Edits
+      bring ACP `diff` content; `write` gives none, so a new file's diff is
+      built from its input when the output says `exists: false`
+      (`newFileDiff`). Free models need OpenCode 1.18.0 or newer. API keys
+      for other providers (Groq, OpenRouter, OpenAI-compatible resellers)
+      stay in OpenCode's own config through `opencode auth login`; Mugen has
+      no key field. On Windows the npm `.cmd` shim can't be spawned, so the
+      lookup uses the package's native `bin/opencode.exe`: binary path from
+      Settings, `MUGEN_OPENCODE_PATH`, `%APPDATA%\npm\node_modules\opencode-ai\bin`,
+      `~/.opencode/bin`, PATH. No vendor mark yet: `ProviderMark` falls back
+      to a terminal glyph.
     - `codex.ts`: spawns `codex app-server` per turn and reuses the JSON-RPC
       line client in `acp.ts` (app-server accepts the same framing):
       `initialize` → `initialized` → `thread/start` or `thread/resume`
@@ -73,11 +103,13 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     - `registry.ts`: Settings → Providers. Checks each CLI (`claude --version`,
       `claude auth status`; `agy --version`, ACP `authenticate`, plan from
       `_meta.antigravity.tier.name`; `codex --version`, app-server
-      `account/read` for the ChatGPT plan) and runs actions. Sign in opens the
+      `account/read` for the ChatGPT plan; `opencode --version`,
+      `opencode models`) and runs actions. Sign in opens the
       CLI's own login in a terminal window (`claude auth login`;
       `codex login`; `agy`, where the user types `/logout` to switch
-      account). Sign out runs `claude auth logout` or `codex logout`; update
-      runs `<cli> update`. Settings (enabled,
+      account; `opencode auth login`, shown as Add provider). Sign out runs
+      `claude auth logout` or `codex logout` (`opencode auth logout` opens a
+      terminal); update runs `<cli> update` (`opencode upgrade`). Settings (enabled,
       display name, binary path) live in the `settings` table; a provider
       that is turned off can't start turns.
 - Switching a thread to another provider's model records a `handoff` event,
@@ -317,3 +349,5 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 5. ✅ Import Claude Code sessions from `~/.claude/projects/<folder>/<id>.jsonl`.
 6. ✅ Approval UI ("ask" mode via `canUseTool`), file diffs, git.
 7. ✅ Electron shell, installer, Mugen branding.
+8. OpenCode on a shared ACP adapter; next Kiro (`kiro-cli acp`), Grok
+   Build (`grok agent stdio`), Muse Code (`muse acp`) on the same adapter.

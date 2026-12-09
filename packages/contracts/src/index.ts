@@ -4,12 +4,13 @@
 /** Shown in Settings → About. Keep in step with package.json. */
 export const MUGEN_VERSION = "0.5.0";
 
-export type ProviderId = "claude" | "antigravity" | "codex";
+export type ProviderId = "claude" | "antigravity" | "codex" | "opencode";
 
 export const PROVIDERS: { id: ProviderId; label: string }[] = [
   { id: "claude", label: "Claude" },
   { id: "antigravity", label: "Antigravity" },
   { id: "codex", label: "Codex" },
+  { id: "opencode", label: "OpenCode" },
 ];
 
 /** How hard the model thinks before answering. */
@@ -29,7 +30,7 @@ export interface ModelOption {
   id: string;
   label: string;
   provider: ProviderId;
-  /** Effort levels the model accepts, lowest first. */
+  /** Effort levels the model accepts, lowest first. Empty when it has no setting for it. */
   efforts: Effort[];
 }
 
@@ -49,14 +50,47 @@ export const MODELS: ModelOption[] = [
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
+/**
+ * Providers whose models come from the user's own setup (OpenCode lists the
+ * providers the user configured). Their ids are `<provider>:<the agent's id>`.
+ */
+export const DYNAMIC_PROVIDERS: ProviderId[] = ["opencode"];
+
+const dynamicModels = new Map<ProviderId, ModelOption[]>();
+
+/** Sets the models a provider reported, replacing what it reported before. */
+export function setProviderModels(provider: ProviderId, models: ModelOption[]): void {
+  dynamicModels.set(provider, models);
+}
+
+/** Every model: the fixed ones, then those the providers reported. */
+export function allModels(): ModelOption[] {
+  return [...MODELS, ...[...dynamicModels.values()].flat()];
+}
+
+/** The agent's own id of a dynamic model, e.g. `opencode/big-pickle` for `opencode:opencode/big-pickle`. */
+export const agentModelId = (id: string) => id.slice(id.indexOf(":") + 1);
+
+/** A readable name for a model id an agent reported: `opencode/big-pickle` → "Big Pickle". */
+export function modelLabel(agentId: string): string {
+  const [vendor, ...rest] = agentId.split("/");
+  const name = rest.join("/") || vendor;
+  const words = name.replace(/[-_]+/g, " ").replace(/\b([a-z])/g, (c) => c.toUpperCase());
+  return vendor === "opencode" || rest.length === 0 ? words : `${words} (${vendor})`;
+}
+
 export function findModel(id: string): ModelOption | undefined {
-  return MODELS.find((m) => m.id === id);
+  const known = allModels().find((m) => m.id === id);
+  if (known) return known;
+  // A model from a provider's list that hasn't arrived yet, or no longer offered.
+  const provider = DYNAMIC_PROVIDERS.find((p) => id.startsWith(`${p}:`));
+  return provider ? { id, label: modelLabel(agentModelId(id)), provider, efforts: [] } : undefined;
 }
 
 /** The closest effort the model accepts, never above the one asked for if a lower one exists. */
 export function effortFor(modelId: string, effort: Effort): Effort {
   const efforts = findModel(modelId)?.efforts ?? ALL_EFFORTS;
-  if (efforts.includes(effort)) return effort;
+  if (efforts.length === 0 || efforts.includes(effort)) return effort;
   const wanted = ALL_EFFORTS.indexOf(effort);
   const lower = efforts.filter((e) => ALL_EFFORTS.indexOf(e) < wanted);
   return lower.at(-1) ?? efforts[0];
@@ -96,6 +130,8 @@ export interface ProviderStatus {
   /** A problem to show the user, with what to do about it. */
   message: string | null;
   checkedAt: string;
+  /** For providers whose models depend on the user's setup: the models it offers now. */
+  models?: ModelOption[];
 }
 
 export type ProviderAction = "signIn" | "signOut" | "update";
