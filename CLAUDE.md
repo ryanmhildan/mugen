@@ -81,8 +81,10 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   clears `providerSessionId` and sets the new provider. Whenever a turn starts
   without a provider session in a thread that has history, `handoff.ts`
   prepends the transcript so far (`transcriptContext`, capped at 60k chars,
-  keeping the first message and the most recent ones). The transcript the
-  user sees keeps the plain message.
+  keeping the first message and the most recent ones). A message that starts
+  with a `/command` stays first and the transcript follows it (it becomes
+  part of the command's arguments), so Claude Code still expands it. The
+  transcript the user sees keeps the plain message.
 - Images (`attachments.ts`): `turn.send` carries `images` (base64,
   `ImageUpload`). The server checks the bytes (PNG, JPEG, GIF, WebP; at most
   `MAX_IMAGES` of `MAX_IMAGE_BYTES`), stores them in

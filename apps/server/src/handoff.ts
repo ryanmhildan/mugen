@@ -74,16 +74,19 @@ export function transcriptContext(history: StoredEvent[]): string | null {
 }
 
 export function withContext(context: string, prompt: string): string {
-  return [
+  const block = [
     "<previous_conversation>",
     "This thread started with another coding agent. Below is what happened so far, oldest first.",
     "Files may have changed since; read them again before you edit them.",
     "",
     context,
     "</previous_conversation>",
-    "",
-    prompt,
-  ].join("\n");
+  ];
+  // A slash command only runs when the message starts with it (Claude Code
+  // expands `/name args`), so the transcript goes after the message and
+  // becomes part of the arguments, which still reach the agent.
+  if (/^\/[\w:.-]+(\s|$)/.test(prompt)) return [prompt, "", ...block].join("\n");
+  return [...block, "", prompt].join("\n");
 }
 
 export function researchPrompt(task: string): string {

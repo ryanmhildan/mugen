@@ -72,3 +72,11 @@ test("the context wraps the prompt, and review notes reach the execute prompt", 
   assert.match(executePrompt("  use tabs  "), /Notes from the user's review:\nuse tabs$/);
   assert.doesNotMatch(executePrompt("   "), /Notes/);
 });
+
+test("a slash command stays at the start, with the transcript after it", () => {
+  const wrapped = withContext("CONTEXT", "/review src/app.ts");
+  assert.ok(wrapped.startsWith("/review src/app.ts\n\n<previous_conversation>"));
+  assert.ok(wrapped.endsWith("</previous_conversation>"));
+  // A path is not a command.
+  assert.ok(withContext("CONTEXT", "/etc/hosts is wrong").endsWith("/etc/hosts is wrong"));
+});
