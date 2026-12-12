@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitCommit, gitFileDiff, gitStatus } from "../src/git.ts";
@@ -38,9 +38,25 @@ test("a file diff compares the last commit with the disk", async () => {
   assert.equal(added.diff?.oldText, null);
 });
 
-test("a file diff never leaves the thread's folder", async () => {
-  await assert.rejects(gitFileDiff(repo, "../secret.txt"), /outside the thread's folder/);
-  await assert.rejects(gitFileDiff(repo, join(tmpdir(), "x.txt")), /outside the thread's folder/);
+test("a file diff never leaves the repository", async () => {
+  await assert.rejects(gitFileDiff(repo, "../secret.txt"), /outside the repository/);
+  await assert.rejects(gitFileDiff(repo, join(tmpdir(), "x.txt")), /outside the repository/);
+});
+
+test("in a subfolder, status gives the folder's prefix and diffs still read from the root", async () => {
+  const sub = join(repo, "apps", "web");
+  mkdirSync(sub, { recursive: true });
+  writeFileSync(join(sub, "page.ts"), "a\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "sub");
+  writeFileSync(join(sub, "page.ts"), "a\nb\n");
+  const status = await gitStatus("t2", sub);
+  assert.equal(status.prefix, "apps/web/");
+  assert.ok(status.files.some((f) => f.path === "apps/web/page.ts"));
+  const { diff } = await gitFileDiff(sub, "apps/web/page.ts");
+  assert.deepEqual(diff, { path: "apps/web/page.ts", oldText: "a\n", newText: "a\nb\n" });
+  assert.equal((await gitStatus("t1", repo)).prefix, "");
+  git("checkout", "-q", "--", ".");
 });
 
 test("binary files are not shown", async () => {

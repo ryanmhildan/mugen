@@ -8,6 +8,7 @@ import { getPrefs, setPrefs, usePrefs } from "./prefs.ts";
 import {
   addTab,
   closeTab,
+  openFile,
   openUrl,
   tabLabel,
   terminalIdFor,
@@ -96,7 +97,16 @@ export function SidePanel(props: {
   const body = (tab: PanelTab): ReactNode => {
     switch (tab.kind) {
       case "review":
-        return <ChangesPanel thread={thread} events={props.events} status={props.git} files={props.gitFiles} send={send} />;
+        return (
+          <ChangesPanel
+            thread={thread}
+            events={props.events}
+            status={props.git}
+            files={props.gitFiles}
+            send={send}
+            onOpenFile={(ref) => onState((s) => openFile(s, ref.path, ref.line))}
+          />
+        );
       case "files":
         return (
           <FilesTab

@@ -236,10 +236,16 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   in its `default` mode and forwards `session/request_permission`. Every
   answer is stored once as a `permission` event.
 - Git (`git.ts`): runs the user's own `git` in the thread's folder. Status is
-  porcelain v1 (`-z --branch`); a file diff is `HEAD:<path>` against the disk
-  (300 KB cap, binary check, path must stay inside the folder); commit is
-  `add -A` + `commit`. Mugen never pushes. In a folder without git, the
-  Changes panel lists the edits agents made in the thread.
+  porcelain v1 (`-z --branch`), whose paths are from the repository's root
+  even when the thread works in a subfolder; `GitStatus.prefix` (from
+  `rev-parse --show-prefix`, e.g. `apps/web/`) says where the thread's
+  folder sits. A file diff is `HEAD:<path>` against the disk, both from the
+  root (`rev-parse --show-toplevel`; 300 KB cap, binary check, path must
+  stay inside the repository); commit is `add -A` + `commit`. Mugen never
+  pushes. In a folder without git, the Changes panel lists the edits agents
+  made in the thread. Review files open in Files (an arrow on hover, or the
+  diff's header) when `gitPathInFolder` finds them inside the thread's
+  folder and they aren't deleted.
 - Side panel (`SidePanel.tsx`), beside the chat: a strip of open tabs, like
   a browser's. Review (the Changes panel) and Files open once; terminals and
   browsers as often as the + menu adds them (Ctrl+Shift+` or

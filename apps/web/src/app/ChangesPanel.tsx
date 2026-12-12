@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, GitBranch, GitMerge, RefreshCw, X } from "lucide-react";
+import { ArrowUpRight, ChevronRight, GitBranch, GitMerge, RefreshCw, X } from "lucide-react";
 import type { ClientMessage, FileDiff, GitStatus, StoredEvent, Thread } from "@mugen/contracts";
 import { Button, DiffView, IconButton, Input, Spinner } from "../design/components.tsx";
 import { gitKey } from "../useMugen.ts";
+import { folderPath, gitPathInFolder, type FileRef } from "./filePaths.ts";
 import { relativePaths } from "./format.ts";
 
 const CODE_LABELS: Record<string, string> = { M: "Modified", A: "Added", D: "Deleted", R: "Renamed", "?": "New", U: "Conflict" };
@@ -35,11 +36,19 @@ export function ChangesPanel(props: {
   files: Record<string, { diff: FileDiff | null; note?: string }>;
   send: (msg: ClientMessage) => void;
   onClose?: () => void;
+  /** Opens a file of the thread's folder, e.g. in the Files tab. */
+  onOpenFile?: (ref: FileRef) => void;
 }) {
   const { thread, status, send } = props;
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const relative = (t: string) => relativePaths(t, thread.cwd);
+  const { onOpenFile } = props;
+  /** Opens a file git lists, when it is in the thread's folder and still on disk. */
+  const opener = (path: string, deleted: boolean) => {
+    const inFolder = onOpenFile && !deleted ? gitPathInFolder(path, status?.prefix) : null;
+    return inFolder ? () => onOpenFile!({ path: inFolder }) : undefined;
+  };
 
   const edits = useMemo(() => threadEdits(props.events), [props.events]);
 
@@ -47,6 +56,12 @@ export function ChangesPanel(props: {
     if (open === path) return setOpen(null);
     setOpen(path);
     send({ t: "git.file", threadId: thread.id, path });
+  };
+
+  /** Outside git: an edit's path as the agent gave it, when it is in the thread's folder. */
+  const editOpener = (path: string) => {
+    const ref = onOpenFile ? folderPath(path, thread.cwd) : null;
+    return ref ? () => onOpenFile!(ref) : undefined;
   };
 
   return (
@@ -84,25 +99,39 @@ export function ChangesPanel(props: {
               {status.files.map((f) => {
                 const letter = codeLetter(f.code);
                 const file = props.files[gitKey(thread.id, f.path)];
+                const openFile = opener(f.path, letter === "D");
                 return (
                   <li key={f.path}>
-                    <button
-                      type="button"
-                      className="changes__file"
-                      aria-expanded={open === f.path}
-                      onClick={() => toggle(f.path)}
-                      title={CODE_LABELS[letter]}
-                    >
-                      <ChevronRight size={13} className="tool__chevron" />
-                      <span className={`changes__code changes__code--${letter === "?" ? "new" : letter}`}>{letter}</span>
-                      <span className="changes__path">{f.path}</span>
-                    </button>
+                    <div className="changes__row">
+                      <button
+                        type="button"
+                        className="changes__file"
+                        aria-expanded={open === f.path}
+                        onClick={() => toggle(f.path)}
+                        title={CODE_LABELS[letter]}
+                      >
+                        <ChevronRight size={13} className="tool__chevron" />
+                        <span className={`changes__code changes__code--${letter === "?" ? "new" : letter}`}>{letter}</span>
+                        <span className="changes__path">{f.path}</span>
+                      </button>
+                      {openFile && (
+                        <button
+                          type="button"
+                          className="tool__open"
+                          aria-label={`Open ${f.path} in Files`}
+                          title={`Open ${f.path} in Files`}
+                          onClick={openFile}
+                        >
+                          <ArrowUpRight size={13} />
+                        </button>
+                      )}
+                    </div>
                     {open === f.path && (
                       <div className="changes__diff">
                         {!file && <Spinner />}
                         {file?.note && <p className="changes__note">{file.note}</p>}
                         {file?.diff && (
-                          <DiffView path={file.diff.path} oldText={file.diff.oldText} newText={file.diff.newText} />
+                          <DiffView path={file.diff.path} oldText={file.diff.oldText} newText={file.diff.newText} onOpen={openFile} />
                         )}
                       </div>
                     )}
@@ -148,7 +177,14 @@ export function ChangesPanel(props: {
           {[...edits].map(([path, diffs]) => (
             <div key={path} className="changes__diff">
               {diffs.map((d, i) => (
-                <DiffView key={i} path={relative(d.path)} oldText={d.oldText} newText={d.newText} maxLines={120} />
+                <DiffView
+                  key={i}
+                  path={relative(d.path)}
+                  oldText={d.oldText}
+                  newText={d.newText}
+                  maxLines={120}
+                  onOpen={editOpener(d.path)}
+                />
               ))}
             </div>
           ))}

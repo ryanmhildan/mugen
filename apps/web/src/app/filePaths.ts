@@ -108,3 +108,13 @@ export function linkTarget(href: string | undefined, cwd: string): LinkTarget {
   const ref = folderPath(href, cwd);
   return ref ? { kind: "file", ref } : null;
 }
+
+/**
+ * A path git lists, which is relative to the repository's root, as a path in
+ * the thread's folder (`prefix` is where that folder sits in the repository,
+ * e.g. "apps/web/"), or null when the file is elsewhere in the repository.
+ */
+export function gitPathInFolder(path: string, prefix: string | undefined): string | null {
+  if (!prefix) return path;
+  return path.startsWith(prefix) && path.length > prefix.length ? path.slice(prefix.length) : null;
+}

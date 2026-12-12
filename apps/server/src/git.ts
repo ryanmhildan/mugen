@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { FileDiff, GitFile, GitStatus } from "@mugen/contracts";
 import { run } from "./providers/cli.ts";
 
@@ -12,12 +12,16 @@ export const git = (cwd: string, args: string[], timeoutMs?: number) =>
 
 export async function gitStatus(threadId: string, cwd: string): Promise<GitStatus> {
   const empty: GitStatus = { threadId, repo: false, branch: null, ahead: 0, behind: 0, files: [] };
-  const result = await git(cwd, ["status", "--porcelain=v1", "--branch", "-z", "--untracked-files=all"]);
+  const [result, prefix] = await Promise.all([
+    git(cwd, ["status", "--porcelain=v1", "--branch", "-z", "--untracked-files=all"]),
+    git(cwd, ["rev-parse", "--show-prefix"]),
+  ]);
   if (result.notFound) throw new Error("git was not found. Install Git to see changes here.");
   if (!result.ok) return empty;
 
   const entries = result.stdout.split("\0").filter(Boolean);
-  const status: GitStatus = { ...empty, repo: true };
+  // Porcelain paths are from the repository's root, also when the thread works in a subfolder.
+  const status: GitStatus = { ...empty, repo: true, prefix: prefix.ok ? prefix.stdout.trim() : "" };
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
     if (entry.startsWith("## ")) {
@@ -38,11 +42,17 @@ export async function gitStatus(threadId: string, cwd: string): Promise<GitStatu
 
 const looksBinary = (text: string) => text.includes("\0");
 
-/** The last commit's version of a file against the one on disk. */
+/**
+ * The last commit's version of a file against the one on disk. `path` is
+ * relative to the repository's root, as `gitStatus` lists it.
+ */
 export async function gitFileDiff(cwd: string, path: string): Promise<{ diff: FileDiff | null; note?: string }> {
-  const full = resolve(cwd, path);
-  const rel = relative(cwd, full);
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error("That file is outside the thread's folder.");
+  const top = await git(cwd, ["rev-parse", "--show-toplevel"]);
+  if (!top.ok) throw new Error("This folder is not in a git repository.");
+  const root = top.stdout.trim();
+  const full = resolve(root, path);
+  const rel = relative(root, full);
+  if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error("That file is outside the repository.");
 
   const before = await git(cwd, ["show", `HEAD:${rel.replace(/\\/g, "/")}`]);
   const oldText = before.ok ? before.stdout : null;
@@ -53,7 +63,7 @@ export async function gitFileDiff(cwd: string, path: string): Promise<{ diff: Fi
   }
   if ((oldText && looksBinary(oldText)) || looksBinary(newText)) return { diff: null, note: "Binary file." };
   if (oldText && oldText.length > MAX_FILE) return { diff: null, note: "This file is too large to show here." };
-  return { diff: { path: rel, oldText, newText } };
+  return { diff: { path: rel.replace(/\\/g, "/"), oldText, newText } };
 }
 
 /** Stages everything in the folder and commits it. */

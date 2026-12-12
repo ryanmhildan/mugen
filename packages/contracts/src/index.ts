@@ -349,7 +349,10 @@ export interface GitStatus {
   branch: string | null;
   ahead: number;
   behind: number;
+  /** Paths in `files` are relative to the repository's root, which is not always the thread's folder. */
   files: GitFile[];
+  /** The thread's folder inside the repository, e.g. "apps/web/" ("" at the root). Missing before 0.6.2. */
+  prefix?: string;
   /** For a thread in its own worktree: what merging its branch would bring. */
   worktree?: { base: string | null; unmerged: number } | null;
 }

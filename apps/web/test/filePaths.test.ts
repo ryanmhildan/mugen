@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fileIndex, folderPath, linkTarget, mentionedFile } from "../src/app/filePaths.ts";
+import { fileIndex, folderPath, gitPathInFolder, linkTarget, mentionedFile } from "../src/app/filePaths.ts";
 import { EMPTY_PANEL, openFile, parsePanel, updateTab } from "../src/app/panelTabs.ts";
 
 const WIN = "D:\\IT-Project\\mugen";
@@ -77,4 +77,12 @@ test("openFile opens the Files tab once and asks it again for each request", () 
   assert.deepEqual(back.tabs[0], { id: "files-1", kind: "files", n: 1, seq: 2 });
   assert.deepEqual(parsePanel(JSON.stringify(first)), first);
   assert.deepEqual(parsePanel(JSON.stringify({ tabs: [{ id: "files-1", kind: "files", n: 1, line: -1 }] })).tabs, []);
+});
+
+test("gitPathInFolder maps git's paths from the repository root into the thread's folder", () => {
+  assert.equal(gitPathInFolder("apps/web/src/App.tsx", "apps/web/"), "src/App.tsx");
+  assert.equal(gitPathInFolder("README.md", ""), "README.md");
+  assert.equal(gitPathInFolder("README.md", undefined), "README.md");
+  assert.equal(gitPathInFolder("apps/server/index.ts", "apps/web/"), null);
+  assert.equal(gitPathInFolder("apps/website/x.ts", "apps/web/"), null);
 });

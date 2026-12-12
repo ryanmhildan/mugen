@@ -1784,8 +1784,20 @@ body.resizing .browser__view {
   text-align: left;
   cursor: pointer;
 }
-.changes__file:hover {
+.changes__row {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--space-2);
+}
+.changes__row:hover {
   background: var(--surface-hover);
+}
+.changes__row:hover .tool__open {
+  opacity: 1;
+}
+.changes__row .changes__file {
+  flex: 1;
+  min-width: 0;
 }
 .changes__file[aria-expanded="true"] .tool__chevron {
   transform: rotate(90deg);
