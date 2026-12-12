@@ -256,7 +256,12 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   the first tab of a kind (adding one if needed) or close the panel when it
   is showing. Whether the panel is open carries from thread to thread; its
   left edge resizes it (`prefs.panelWidth`; the chat keeps at least 380px).
-  Tabs stay mounted once shown; closing the last tab closes the panel. Panel
+  Tabs stay mounted once shown; closing the last tab closes the panel. Tabs
+  move by dragging along the strip (pointer events, not HTML drag and drop,
+  which would drop a tab's name into the message box; `dropTarget` gives
+  the tab it lands before, a bar marks it, and a release away from the
+  strip leaves it) or with Ctrl+Shift+PageUp/PageDown on a focused tab
+  (`moveTab`, `shiftTab`); the order is saved with the tabs. Panel
   replies (`files.list`, `file.content`, `terminal.*`) skip the reducer:
   `useMugen().listen` hands them to the tab that asked.
   - Files: `files.list` (the same list as @-mentions) as a tree

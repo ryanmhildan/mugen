@@ -60,6 +60,41 @@ export function closeTab(state: PanelState, id: string): PanelState {
   return { tabs, active };
 }
 
+/**
+ * Moves a tab to just before another one (`beforeId`), or to the end when
+ * that is null. The shown tab stays shown; an unknown id changes nothing.
+ */
+export function moveTab(state: PanelState, id: string, beforeId: string | null): PanelState {
+  const tab = state.tabs.find((t) => t.id === id);
+  if (!tab || id === beforeId) return state;
+  const rest = state.tabs.filter((t) => t.id !== id);
+  const at = beforeId === null ? rest.length : rest.findIndex((t) => t.id === beforeId);
+  if (at < 0) return state;
+  const tabs = [...rest.slice(0, at), tab, ...rest.slice(at)];
+  return tabs.every((t, i) => t === state.tabs[i]) ? state : { ...state, tabs };
+}
+
+/** Moves a tab one place to the left (-1) or right (+1), as Ctrl+Shift+PageUp/PageDown do in a browser. */
+export function shiftTab(state: PanelState, id: string, by: -1 | 1): PanelState {
+  const at = state.tabs.findIndex((t) => t.id === id);
+  if (at < 0) return state;
+  if (by < 0) return at === 0 ? state : moveTab(state, id, state.tabs[at - 1]!.id);
+  return at === state.tabs.length - 1 ? state : moveTab(state, id, state.tabs[at + 2]?.id ?? null);
+}
+
+/**
+ * Where a dragged tab would land, as the tab it would go before (null: the
+ * end), from the pointer's x and the strip's tab edges. Undefined when the
+ * drop would leave it where it is.
+ */
+export function dropTarget(state: PanelState, dragged: string, x: number, edges: { id: string; left: number; right: number }[]): string | null | undefined {
+  const over = edges.find((e) => x < (e.left + e.right) / 2);
+  const before = over ? over.id : null;
+  const at = state.tabs.findIndex((t) => t.id === dragged);
+  const next = state.tabs[at + 1]?.id ?? null;
+  return before === dragged || before === next ? undefined : before;
+}
+
 export function updateTab(state: PanelState, id: string, patch: Partial<Pick<PanelTab, "url" | "title" | "path" | "line">>): PanelState {
   return {
     ...state,

@@ -1451,6 +1451,7 @@ body.resizing .browser__view {
   scrollbar-width: none;
 }
 .panel__tab {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -1468,6 +1469,29 @@ body.resizing .browser__view {
 .panel__tab[data-selected="true"] {
   background: var(--surface);
   color: var(--text);
+}
+/* Dragging a tab: it dims, and a bar marks where it would land. */
+.panel__tab[data-dragging="true"] {
+  opacity: 0.5;
+}
+body.dragging-tab,
+body.dragging-tab * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.panel__tab[data-drop]::before {
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: 0;
+  width: 2px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  content: "";
+}
+.panel__tab[data-drop="after"]::before {
+  right: 0;
+  left: auto;
 }
 .panel__tab-main {
   display: inline-flex;

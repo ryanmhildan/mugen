@@ -2,7 +2,21 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildTree, filterFiles } from "../src/app/fileTree.ts";
 import { localUrls, normalizeUrl } from "../src/app/urls.ts";
-import { EMPTY_PANEL, activeTab, addTab, closeTab, openUrl, parsePanel, showKind, tabLabel, terminalIdFor } from "../src/app/panelTabs.ts";
+import {
+  EMPTY_PANEL,
+  activeTab,
+  addTab,
+  closeTab,
+  dropTarget,
+  moveTab,
+  openUrl,
+  parsePanel,
+  shiftTab,
+  showKind,
+  tabLabel,
+  terminalIdFor,
+  type PanelState,
+} from "../src/app/panelTabs.ts";
 
 test("buildTree puts folders first, sorted the way a file manager does", () => {
   const tree = buildTree(["src/b.ts", "README.md", "src/a10.ts", "src/a2.ts", "docs/x.md", "src/lib/c.ts"]);
@@ -77,4 +91,43 @@ test("parsePanel drops what it doesn't recognise", () => {
   assert.deepEqual(parsePanel("{bad"), EMPTY_PANEL);
   const s = parsePanel(JSON.stringify({ tabs: [{ id: "terminal-1", kind: "terminal", n: 1 }, { id: "x", kind: "shell", n: 1 }], active: "x" }));
   assert.deepEqual(s, { tabs: [{ id: "terminal-1", kind: "terminal", n: 1 }], active: "terminal-1" });
+});
+
+const four = (): PanelState => ["review", "files", "terminal", "browser"].reduce((s, k) => addTab(s, k as never), EMPTY_PANEL);
+const order = (s: PanelState) => s.tabs.map((t) => t.id).join(" ");
+
+test("moveTab puts a tab before another, or at the end, and keeps the shown tab", () => {
+  const s = { ...four(), active: "files-1" };
+  assert.equal(order(s), "review-1 files-1 terminal-1 browser-1");
+  assert.equal(order(moveTab(s, "browser-1", "review-1")), "browser-1 review-1 files-1 terminal-1");
+  assert.equal(order(moveTab(s, "review-1", null)), "files-1 terminal-1 browser-1 review-1");
+  assert.equal(order(moveTab(s, "review-1", "terminal-1")), "files-1 review-1 terminal-1 browser-1");
+  assert.equal(moveTab(s, "review-1", "terminal-1").active, "files-1");
+  // Nothing to do: the same state comes back.
+  assert.equal(moveTab(s, "files-1", "terminal-1"), s);
+  assert.equal(moveTab(s, "files-1", "files-1"), s);
+  assert.equal(moveTab(s, "nope", null), s);
+  assert.equal(moveTab(s, "files-1", "nope"), s);
+});
+
+test("shiftTab moves one place, and stops at the ends", () => {
+  const s = four();
+  assert.equal(order(shiftTab(s, "files-1", -1)), "files-1 review-1 terminal-1 browser-1");
+  assert.equal(order(shiftTab(s, "files-1", 1)), "review-1 terminal-1 files-1 browser-1");
+  assert.equal(order(shiftTab(s, "terminal-1", 1)), "review-1 files-1 browser-1 terminal-1");
+  assert.equal(shiftTab(s, "review-1", -1), s);
+  assert.equal(shiftTab(s, "browser-1", 1), s);
+});
+
+test("dropTarget picks the tab past the pointer, and nothing where the tab already is", () => {
+  const s = four();
+  // Four tabs, 100px wide each, from x = 0.
+  const edges = s.tabs.map((t, i) => ({ id: t.id, left: i * 100, right: i * 100 + 90 }));
+  assert.equal(dropTarget(s, "browser-1", 10, edges), "review-1");
+  assert.equal(dropTarget(s, "review-1", 260, edges), "browser-1");
+  assert.equal(dropTarget(s, "review-1", 390, edges), null);
+  // Over its own left or right half, or just after itself: it stays.
+  assert.equal(dropTarget(s, "files-1", 110, edges), undefined);
+  assert.equal(dropTarget(s, "files-1", 160, edges), undefined);
+  assert.equal(dropTarget(s, "browser-1", 390, edges), undefined);
 });
