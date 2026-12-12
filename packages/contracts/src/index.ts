@@ -92,12 +92,21 @@ export function findModel(id: string): ModelOption | undefined {
 
 /** The closest effort the model accepts, never above the one asked for if a lower one exists. */
 export function effortFor(modelId: string, effort: Effort): Effort {
-  const efforts = findModel(modelId)?.efforts ?? ALL_EFFORTS;
+  return closestEffort(findModel(modelId)?.efforts ?? ALL_EFFORTS, effort);
+}
+
+/** The closest of `efforts` to the one asked for: itself, else the nearest lower one, else the lowest. Empty means any. */
+export function closestEffort(efforts: readonly Effort[], effort: Effort): Effort {
   if (efforts.length === 0 || efforts.includes(effort)) return effort;
   const wanted = ALL_EFFORTS.indexOf(effort);
   const lower = efforts.filter((e) => ALL_EFFORTS.indexOf(e) < wanted);
-  return lower.at(-1) ?? efforts[0];
+  return lower.at(-1) ?? efforts[0]!;
 }
+
+export const isEffort = (value: unknown): value is Effort => typeof value === "string" && (ALL_EFFORTS as string[]).includes(value);
+
+/** Mugen's effort levels among an agent's own names for them, lowest first. */
+export const effortsAmong = (values: readonly unknown[]): Effort[] => ALL_EFFORTS.filter((e) => values.includes(e));
 
 // "ask" (approve each tool in the UI) arrives in a later stage.
 export type PermissionMode = "plan" | "default" | "acceptEdits" | "bypassPermissions";

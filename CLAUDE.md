@@ -61,10 +61,20 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     - `opencode.ts`: `opencode acp` on the shared adapter. Models are
       dynamic: `registry.ts` runs `opencode models` (ids only; never
       `--verbose`, which prints provider options that can hold API keys)
-      and `setProviderModels` (contracts) makes them `opencode:<vendor>/<id>`
-      with no efforts; they reach the web in `ProviderStatus.models`.
+      and `setProviderModels` (contracts) makes them `opencode:<vendor>/<id>`;
+      they reach the web in `ProviderStatus.models`.
       `session/new` returns `configOptions`; mode (`build`/`plan`) and model
-      are set with `session/set_config_option`. Access becomes OpenCode
+      are set with `session/set_config_option`. Reasoning is OpenCode's
+      per-model variants: setting a model answers with an option of category
+      `thought_level` (id `effort`, e.g. low, high, max, default) when the
+      model has any. `probeOpenCodeEfforts` opens one session without a
+      prompt in `<MUGEN_HOME>/agent-check`, sets each model in turn and
+      keeps the variants that are Mugen levels (`effortsAmong`; default,
+      minimal, none and custom names are dropped) as the model's efforts,
+      cached per OpenCode version and model id until the server restarts.
+      This leaves OpenCode's own recent-model list alone. Each turn sets the
+      closest level from the answer (`variantFor`, `closestEffort`), since
+      OpenCode refuses a value the model doesn't have. Access becomes OpenCode
       permission rules in `OPENCODE_CONFIG_CONTENT` (`openCodeConfig`, on
       the build and plan agents too, since agent rules win): plan → edit and
       bash deny, Ask first → ask (forwarded to the card), acceptEdits → edit

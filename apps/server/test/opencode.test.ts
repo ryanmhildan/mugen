@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { effortFor, findModel, modelLabel, setProviderModels } from "@mugen/contracts";
-import { openCodeConfig, openCodePermissions, parseOpenCodeModels } from "../src/providers/opencode.ts";
+import { closestEffort, effortFor, effortsAmong, findModel, modelLabel, setProviderModels } from "@mugen/contracts";
+import { openCodeConfig, openCodePermissions, parseOpenCodeModels, thoughtOption, variantFor } from "../src/providers/opencode.ts";
 import { describeAcpTool, mergeToolCall, newFileDiff } from "../src/providers/acp-agent.ts";
 
 test("OpenCode's model list becomes Mugen models, ids only", () => {
@@ -76,4 +76,47 @@ test("a permission request's input adds to what the call already had", () => {
   const asked = mergeToolCall(running, { toolCallId: "c2", status: "pending", kind: "execute", locations: [], rawInput: { command: "dir" } });
   assert.deepEqual(asked.rawInput, { command: "dir", cwd: "C:/work" });
   assert.equal(describeAcpTool(asked).command, "dir");
+});
+
+// What OpenCode 1.19.6 answered to session/set_config_option for a model with variants.
+const WITH_VARIANTS = [
+  { id: "model", name: "Model", category: "model", type: "select", currentValue: "opencode/deepseek-v4.1-flash-free", options: [{ value: "opencode/deepseek-v4.1-flash-free", name: "DeepSeek" }] },
+  {
+    id: "effort",
+    name: "Effort",
+    category: "thought_level",
+    type: "select",
+    currentValue: "low",
+    options: [
+      { value: "low", name: "Low" },
+      { value: "high", name: "High" },
+      { value: "max", name: "Max" },
+      { value: "default", name: "Default" },
+    ],
+  },
+  { id: "mode", name: "Session Mode", category: "mode", type: "select", currentValue: "build", options: [{ value: "build" }, { value: "plan" }] },
+];
+
+test("thoughtOption finds OpenCode's reasoning option and its values", () => {
+  assert.deepEqual(thoughtOption(WITH_VARIANTS), { id: "effort", currentValue: "low", values: ["low", "high", "max", "default"] });
+  assert.equal(thoughtOption(WITH_VARIANTS.filter((o) => o.id !== "effort")), null);
+  assert.equal(thoughtOption(undefined), null);
+  // Grouped options, as ACP allows.
+  const grouped = [{ id: "effort", category: "thought_level", options: [{ group: "a", options: [{ value: "minimal" }, { value: "medium" }] }] }];
+  assert.deepEqual(thoughtOption(grouped)?.values, ["minimal", "medium"]);
+});
+
+test("variantFor picks the closest of the model's own levels, and nothing for names Mugen doesn't have", () => {
+  assert.deepEqual(variantFor(WITH_VARIANTS, "high"), { id: "effort", value: "high" });
+  assert.deepEqual(variantFor(WITH_VARIANTS, "medium"), { id: "effort", value: "low" });
+  assert.deepEqual(variantFor(WITH_VARIANTS, "xhigh"), { id: "effort", value: "high" });
+  assert.equal(variantFor([{ id: "effort", category: "thought_level", options: [{ value: "default" }, { value: "fast" }] }], "high"), null);
+  assert.equal(variantFor([], "high"), null);
+});
+
+test("effortsAmong keeps Mugen's levels in order, closestEffort never goes above the one asked for", () => {
+  assert.deepEqual(effortsAmong(["max", "none", "minimal", "low", "default", "xhigh"]), ["low", "xhigh", "max"]);
+  assert.equal(closestEffort(["low", "high", "max"], "medium"), "low");
+  assert.equal(closestEffort(["high", "max"], "low"), "high");
+  assert.equal(closestEffort([], "xhigh"), "xhigh");
 });

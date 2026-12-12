@@ -14,7 +14,7 @@ import { ACP_CLI_AGENTS, acpCliAgent, checkAcpAgent, type AcpCliAgent } from "./
 import { AGY_MIN_VERSION, locateAgy } from "./antigravity.ts";
 import { isDesktopCopy, locateCodex, openCodex } from "./codex.ts";
 import { installCandidates, openTerminal, parseVersion, run, versionAtLeast } from "./cli.ts";
-import { listOpenCodeModels, locateOpenCode } from "./opencode.ts";
+import { listOpenCodeModels, locateOpenCode, probeOpenCodeEfforts } from "./opencode.ts";
 import { getProviderSettings, updateProviderSettings } from "./settings.ts";
 
 // Settings → Providers: what is installed, who is signed in, and the actions
@@ -192,8 +192,11 @@ async function checkOpenCode(): Promise<ProviderStatus> {
     setProviderModels("opencode", []);
     return empty("OpenCode was not found. Install it, or set its path below.");
   }
-  // Only the model ids: which providers work, never their keys.
-  const models = await listOpenCodeModels(found.bin);
+  // Only the model ids: which providers work, never their keys. Their
+  // reasoning levels come from an ACP session, which holds no keys either.
+  const listed = await listOpenCodeModels(found.bin);
+  const efforts = await probeOpenCodeEfforts(found.bin, found.version, listed.map((m) => m.id));
+  const models = listed.map((m) => ({ ...m, efforts: efforts.get(m.id) ?? [] }));
   setProviderModels("opencode", models);
   const vendors = [...new Set(models.map((m) => m.id.slice("opencode:".length).split("/")[0]))];
   return {
