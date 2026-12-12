@@ -399,6 +399,18 @@ a.ui-icon-btn {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ui-diff__path--link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ui-diff__path--link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
 .ui-diff__stat--add {
   color: var(--success);
 }

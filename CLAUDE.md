@@ -248,7 +248,21 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     (`readFolderFile`: realpath must stay in the folder, 1 MB cap, no binary)
     and shown in `design/CodeView.tsx` (CodeMirror 6, read-only, language
     from `@codemirror/language-data`, colors from `--code-*` tokens). The
-    editor and xterm are lazy chunks.
+    editor and xterm are lazy chunks. The file shown lives on the tab
+    (`path`, `line`, and `seq`, which each request bumps so the same file
+    is read again).
+  - Transcript links (`filePaths.ts`): `folderPath` turns a mentioned path
+    (absolute in any case on Windows, agy's `/C:/...`, `./x`, `x:12`,
+    `x#L12`) into one inside the thread's folder, else null (`..`, other
+    folders, web addresses). Markdown links to paths, read and edit tool
+    rows (an arrow on hover; Claude's Read `offset` gives the line) and
+    diff headers open the file with `openFile`. Inline code becomes a
+    link only when it names a listed file (`mentionedFile`; a bare name
+    only when one file has it), from `files.list`, fetched again after
+    each turn. Links to local pages open in a Browser tab, other web
+    links in a new window (the system browser in the desktop app).
+    `urlTransform` passes hrefs through untouched; only `Link` decides
+    what an address does.
   - Terminal (`terminal.ts`): the user's shell (PowerShell on Windows, the
     login shell elsewhere) through node-pty, one per terminal tab
     (`thread:<id>:<n>`), at most 12. On Windows it uses node-pty's

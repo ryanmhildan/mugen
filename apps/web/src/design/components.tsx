@@ -276,7 +276,14 @@ export function ProviderMark({ provider, size = 14 }: { provider: ProviderId; si
 }
 
 /** A file change as removed and added lines. `oldText` null means a new file. */
-export function DiffView(props: { path: string; oldText: string | null; newText: string; maxLines?: number }) {
+export function DiffView(props: {
+  path: string;
+  oldText: string | null;
+  newText: string;
+  maxLines?: number;
+  /** Makes the path a link, e.g. to open the file. */
+  onOpen?: () => void;
+}) {
   const lines = lineDiff(props.oldText, props.newText);
   const max = props.maxLines ?? 400;
   const added = lines.filter((l) => l.type === "add").length;
@@ -284,7 +291,13 @@ export function DiffView(props: { path: string; oldText: string | null; newText:
   return (
     <div className="ui-diff">
       <div className="ui-diff__head">
-        <span className="ui-diff__path">{props.path}</span>
+        {props.onOpen ? (
+          <button type="button" className="ui-diff__path ui-diff__path--link" title={`Open ${props.path}`} onClick={props.onOpen}>
+            {props.path}
+          </button>
+        ) : (
+          <span className="ui-diff__path">{props.path}</span>
+        )}
         <span className="ui-diff__stat ui-diff__stat--add">+{added}</span>
         <span className="ui-diff__stat ui-diff__stat--del">−{removed}</span>
       </div>

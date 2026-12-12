@@ -618,6 +618,26 @@ button.chip[aria-pressed="true"] {
 .prose a {
   color: var(--accent-strong);
 }
+/* A path in the transcript: opens the file in the Files tab. */
+.file-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.file-link:hover {
+  text-decoration-color: currentColor;
+}
+.file-link code {
+  color: inherit;
+}
 .prose table {
   border-collapse: collapse;
 }
@@ -670,6 +690,29 @@ button.chip[aria-pressed="true"] {
   flex: none;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+}
+.tool__open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.tool summary:hover .tool__open,
+.tool__open:focus-visible {
+  opacity: 1;
+}
+.tool__open:hover {
+  background: var(--surface-active);
+  color: var(--text);
 }
 .tool--error .tool__title,
 .tool--error .tool__icon,

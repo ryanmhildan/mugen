@@ -98,7 +98,17 @@ export function SidePanel(props: {
       case "review":
         return <ChangesPanel thread={thread} events={props.events} status={props.git} files={props.gitFiles} send={send} />;
       case "files":
-        return <FilesTab cwd={thread.cwd} send={send} listen={props.listen} />;
+        return (
+          <FilesTab
+            cwd={thread.cwd}
+            send={send}
+            listen={props.listen}
+            path={tab.path}
+            line={tab.line}
+            reveal={tab.seq}
+            onPath={(path) => onState((s) => updateTab(s, tab.id, { path: path ?? undefined, line: undefined }))}
+          />
+        );
       case "terminal":
         return (
           <TerminalTab

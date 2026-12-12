@@ -55,7 +55,15 @@ export function languageFor(path: string): LanguageDescription | null {
   return LanguageDescription.matchFilename(languages, name);
 }
 
-export function CodeView(props: { path: string; text: string; wrap?: boolean }) {
+export function CodeView(props: {
+  path: string;
+  text: string;
+  wrap?: boolean;
+  /** A line to bring into view and mark, from 1. */
+  line?: number;
+  /** Changes to bring the same line into view again. */
+  reveal?: number;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const language = useRef(new Compartment());
@@ -99,6 +107,14 @@ export function CodeView(props: { path: string; text: string; wrap?: boolean }) 
       view.current = null;
     };
   }, [props.path, props.text, props.wrap]);
+
+  // After the view above is (re)built, so it runs on a fresh view too.
+  useEffect(() => {
+    const v = view.current;
+    if (!v || !props.line) return;
+    const line = v.state.doc.line(Math.min(Math.max(1, props.line), v.state.doc.lines));
+    v.dispatch({ selection: { anchor: line.from }, effects: EditorView.scrollIntoView(line.from, { y: "center" }) });
+  }, [props.line, props.reveal, props.path, props.text, props.wrap]);
 
   return <div className="ui-code" ref={host} />;
 }

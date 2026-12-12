@@ -14,6 +14,12 @@ export interface PanelTab {
   url?: string;
   /** A browser tab's page title. */
   title?: string;
+  /** The file the Files tab shows, relative to the thread's folder. */
+  path?: string;
+  /** The line to bring into view in that file. */
+  line?: number;
+  /** Counts requests to show a file, so asking for the same one again still shows it. */
+  seq?: number;
 }
 
 export interface PanelState {
@@ -54,8 +60,31 @@ export function closeTab(state: PanelState, id: string): PanelState {
   return { tabs, active };
 }
 
-export function updateTab(state: PanelState, id: string, patch: Partial<Pick<PanelTab, "url" | "title">>): PanelState {
-  return { ...state, tabs: state.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) };
+export function updateTab(state: PanelState, id: string, patch: Partial<Pick<PanelTab, "url" | "title" | "path" | "line">>): PanelState {
+  return {
+    ...state,
+    tabs: state.tabs.map((t) => {
+      if (t.id !== id) return t;
+      const next = { ...t, ...patch };
+      // undefined clears a field, so the saved JSON stays tidy.
+      for (const key of Object.keys(patch) as (keyof typeof patch)[]) if (patch[key] === undefined) delete next[key];
+      return next;
+    }),
+  };
+}
+
+/** Shows a file (and a line in it) in the Files tab, opening the tab when the thread has none. */
+export function openFile(state: PanelState, path: string, line?: number): PanelState {
+  const shown = showKind(state, "files");
+  const id = shown.active!;
+  return {
+    ...shown,
+    tabs: shown.tabs.map((t) => {
+      if (t.id !== id) return t;
+      const { line: _old, ...rest } = t;
+      return { ...rest, path, ...(line ? { line } : {}), seq: (t.seq ?? 0) + 1 };
+    }),
+  };
 }
 
 /** Opens an address: in a browser tab with nothing loaded yet, else in a new one. */
@@ -98,7 +127,15 @@ export function parsePanel(raw: string | null): PanelState {
     const value = JSON.parse(raw ?? "") as Partial<PanelState>;
     const tabs = (Array.isArray(value.tabs) ? value.tabs : []).filter(
       (t): t is PanelTab =>
-        !!t && typeof t.id === "string" && KINDS.has(t.kind) && Number.isInteger(t.n) && t.n > 0 && (t.url === undefined || typeof t.url === "string"),
+        !!t &&
+        typeof t.id === "string" &&
+        KINDS.has(t.kind) &&
+        Number.isInteger(t.n) &&
+        t.n > 0 &&
+        (t.url === undefined || typeof t.url === "string") &&
+        (t.path === undefined || typeof t.path === "string") &&
+        (t.line === undefined || (Number.isInteger(t.line) && t.line > 0)) &&
+        (t.seq === undefined || Number.isInteger(t.seq)),
     );
     const active = tabs.some((t) => t.id === value.active) ? (value.active as string) : (tabs[0]?.id ?? null);
     return { tabs, active };

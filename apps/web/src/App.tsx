@@ -26,7 +26,7 @@ import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials, recentFolders, relativePaths, samePath, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
 import { SidePanel } from "./app/SidePanel.tsx";
-import { activeTab, addTab, loadPanel, savePanel, showKind, type PanelKind, type PanelState } from "./app/panelTabs.ts";
+import { activeTab, addTab, loadPanel, openFile, openUrl, savePanel, showKind, type PanelKind, type PanelState } from "./app/panelTabs.ts";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Settings.tsx";
 import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
@@ -658,6 +658,15 @@ function ThreadScreen(props: {
     setTabs((s) => addTab(s, kind));
     onPanelOpen(true);
   };
+  // Links in the transcript: a file opens in Files, a local page in a Browser tab.
+  const openFileInPanel = (ref: { path: string; line?: number }) => {
+    setTabs((s) => openFile(s, ref.path, ref.line));
+    onPanelOpen(true);
+  };
+  const openUrlInPanel = (url: string) => {
+    setTabs((s) => openUrl(s, url));
+    onPanelOpen(true);
+  };
   const panelCommand = (name: string, kind: PanelKind, what: string): SlashCommand => ({
     name,
     description: showing === kind ? `Close the ${what}` : `Open the ${what}`,
@@ -743,7 +752,17 @@ function ThreadScreen(props: {
           </>
         }
       />
-      <Transcript threadId={thread.id} events={props.events} live={props.live} running={thread.running} cwd={thread.cwd} />
+      <Transcript
+        threadId={thread.id}
+        events={props.events}
+        live={props.live}
+        running={thread.running}
+        cwd={thread.cwd}
+        send={send}
+        listen={props.listen}
+        onOpenFile={openFileInPanel}
+        onOpenUrl={openUrlInPanel}
+      />
       <Composer
         draft={draft}
         onDraft={setDraft}

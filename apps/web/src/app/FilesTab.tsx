@@ -14,15 +14,21 @@ export default function FilesTab(props: {
   cwd: string;
   send: (msg: ClientMessage) => void;
   listen: Listen;
-  /** A file to show, e.g. from a path the transcript links to. */
-  openPath?: string | null;
+  /** The file shown (kept on the tab, so a reload or a transcript link can set it); none shows the tree. */
+  path?: string;
+  /** A line to bring into view in it. */
+  line?: number;
+  /** Changes on every request to show a file, so it is read again and the line shown again. */
+  reveal?: number;
+  onPath: (path: string | null) => void;
 }) {
   const { cwd, send, listen } = props;
+  const path = props.path ?? null;
+  const setPath = props.onPath;
   const [files, setFiles] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [path, setPath] = useState<string | null>(props.openPath ?? null);
   const [file, setFile] = useState<{ path: string; text: string | null; note?: string } | null>(null);
   const [wrap, setWrap] = useState(false);
 
@@ -45,14 +51,10 @@ export default function FilesTab(props: {
   useEffect(refresh, [cwd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (props.openPath) setPath(props.openPath);
-  }, [props.openPath]);
-
-  useEffect(() => {
     if (!path) return;
     setFile(null);
     send({ t: "file.read", cwd, path });
-  }, [path, cwd, send]);
+  }, [path, cwd, send, props.reveal]);
 
   const tree = useMemo(() => (files ? buildTree(files) : null), [files]);
   const matches = useMemo(() => (files && query.trim() ? filterFiles(files, query) : null), [files, query]);
@@ -90,7 +92,7 @@ export default function FilesTab(props: {
                 </p>
               }
             >
-              <CodeView path={path} text={file.text} wrap={wrap} />
+              <CodeView path={path} text={file.text} wrap={wrap} line={props.line} reveal={props.reveal} />
             </Suspense>
           )}
         </div>

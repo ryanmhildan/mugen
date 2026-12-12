@@ -202,6 +202,7 @@ export function DesignPage() {
           path="src/greet.ts"
           oldText={'export function greet(name: string) {\n  return "Hello " + name;\n}\n'}
           newText={'export function greet(name: string) {\n  return `Hello, ${name}!`;\n}\n'}
+          onOpen={() => {}}
         />
       </Section>
 
