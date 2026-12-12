@@ -3,15 +3,15 @@ import { ArrowLeft, ChevronRight, FileText, Folder, Pencil, RefreshCw, RotateCcw
 import type { ClientMessage } from "@mugen/contracts";
 import { Button, IconButton, Input, Spinner } from "../design/components.tsx";
 import type { Listen } from "../useMugen.ts";
-import { draftPaths, eolOf, getDraft, sameText, setDraft, useDrafts, withEol } from "./drafts.ts";
+import { draftKept, draftPaths, eolOf, getDraft, sameText, setDraft, useDrafts, withEol } from "./drafts.ts";
 import { buildTree, filterFiles, type TreeDir } from "./fileTree.ts";
 
 const CodeView = lazy(() => import("../design/CodeView.tsx").then((m) => ({ default: m.CodeView })));
 
 // The thread's folder: its files as a tree (git's list in a repository, so
 // ignored files stay out), and one file at a time, which Edit turns into an
-// editor. Unsaved edits are kept as drafts (drafts.ts) until saved or
-// discarded; a save names the version it started from, so a file that changed
+// editor. Unsaved edits are kept as drafts (drafts.ts, in localStorage, so
+// they outlast a restart) until saved or discarded; a save names the version it started from, so a file that changed
 // on disk meanwhile (an agent's edit, say) is never overwritten unasked.
 
 type Shown = {
@@ -191,6 +191,11 @@ export default function FilesTab(props: {
             </>
           )}
         </div>
+        {draft && !draftKept(cwd, path) && (
+          <div className="files__problem" role="status">
+            <span>There's no room to store these changes, so they're lost when Mugen closes. Save them first.</span>
+          </div>
+        )}
         {problem?.path === path && (
           <div className="files__problem" role="alert">
             <span>{problem.note}</span>

@@ -284,9 +284,14 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     hash of the bytes) and a save names it, so a file that changed on disk
     since (an agent's edit) answers `conflict` and the tab offers Overwrite
     or Discard. Saves keep the file's line endings (`withEol`). Unsaved
-    edits are drafts in memory (`drafts.ts`, per folder and file): they
-    survive the tree, other threads and closing the tab, not a reload, and
-    a dot marks them on the tab, the tree and the path. A save asks for git
+    edits are drafts (`drafts.ts`, per folder and file), kept in
+    localStorage as `mugen.draft.<cwd>\n<path>` with their base text and
+    version, so a reload or restart brings them back and the conflict
+    check still holds. They are written at most every 500 ms while typing
+    and on `pagehide`; one the storage refuses stays in memory and the
+    tab says it will be lost (`draftKept`); drafts not edited for 30 days
+    are dropped on load (`loadDrafts`, which tests call with their own
+    storage). A dot marks them on the tab, the tree and the path. A save asks for git
     status again. The file shown lives on the tab
     (`path`, `line`, and `seq`, which each request bumps so the same file
     is read again).
