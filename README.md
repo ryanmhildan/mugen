@@ -62,7 +62,8 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   the thread's changes, its files with syntax highlighting, as many real
   shells in the project folder as you need (they keep running while you
   switch threads) and as many browser tabs, for the app the agent is
-  building. Press + to add one, as in a browser.
+  building. Press + to add one, as in a browser. Click a file path in the
+  chat to open it there.
 - **Show, don't describe.** Paste, drop or attach screenshots and other images,
   and every agent sees them. Type `@` to mention a file of the project.
 - **Commands at hand.** Type `/` to switch the access level, open a new
@@ -231,6 +232,9 @@ it).
 - [x] v0.5.0 release: slash commands, compaction in the transcript
 - [x] Side panel: review, files, terminals and browsers
 - [x] v0.6.0 release: side panel, Kiro, Grok Build and Muse Code
+- [x] Open file paths from the chat in the Files tab
+- [x] Reasoning levels for OpenCode models
+- [x] v0.6.1 release: clickable paths, OpenCode reasoning
 - [ ] macOS builds
 - [ ] Remote access with authentication
 
