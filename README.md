@@ -243,6 +243,7 @@ it).
 - [x] v0.6.3 release: diff tabs, editing in Files
 - [x] Search inside files; unsaved edits survive a restart
 - [x] Add, rename and delete files and folders in the Files tab
+- [x] v0.6.4 release: search inside files, file management, saved drafts
 - [ ] macOS builds
 - [ ] Remote access with authentication
 
