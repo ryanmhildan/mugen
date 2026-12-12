@@ -195,7 +195,8 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   in the composer sends `files.search` for the thread's folder (the chosen
   folder on the new-thread screen). The server lists files with
   `git ls-files --cached --others --exclude-standard` (ignored files left
-  out), or walks the folder skipping `node_modules`, `dist` and the like,
+  out) minus `ls-files --deleted` (tracked files gone from the disk), or
+  walks the folder skipping `node_modules`, `dist` and the like,
   caches the list for 10 s and ranks it (`rankFiles`: file name, then path,
   then letters in order). Picking a file writes `@path` (quoted when it has
   spaces) into the message; agents get it as plain text and open the file
@@ -283,7 +284,24 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     indentation, cut around the first match when long, with `ranges` for
     every match (`matchLine`), marked with `--find-match`; results are
     grouped by file (`findInFiles.ts`) and open the file at the line
-    (`openFile`). A file is read with `file.read`
+    (`openFile`). The tree (`TreeRows.tsx`) adds, renames and deletes
+    with `files.change` → `files.changed` (`FileChange`): New file / New
+    folder in the bar (top) or on a folder's row, rename and delete on
+    every row (hover or focus; F2 and Delete), names typed in place
+    (Enter keeps, Escape or blur drops; a name may hold `/`). The server
+    (`createInFolder`, `renameInFolder`, `deleteInFolder` in files.ts)
+    keeps every path inside the folder by the real path of its nearest
+    existing folder, refuses `.git`, makes missing folders, never
+    overwrites (a change of case alone is allowed) and clears the list
+    cache (`forgetFiles`). Delete asks first and goes to the system's
+    trash (`trash.ts`: SHFileOperation with FOF_ALLOWUNDO and no UI
+    through PowerShell, path in `MUGEN_TRASH`; `/usr/bin/trash` or
+    Finder on macOS; `gio trash`, `kioclient`, `trash-put` on Linux).
+    With none (`NoTrash` → `noTrash`) the tab asks again and sends
+    `permanent`. Drafts follow a rename and go with a delete
+    (`moveDrafts`, `dropDrafts`); empty folders made here stay in the
+    tree (`buildTree`'s second argument) since git lists only files; a
+    new file opens for editing. A file is read with `file.read`
     (`readFolderFile`: realpath must stay in the folder, 1 MB cap, no binary)
     and shown in `design/CodeView.tsx` (CodeMirror 6, language from
     `@codemirror/language-data`, colors from `--code-*` tokens). The

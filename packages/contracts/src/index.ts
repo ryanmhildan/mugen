@@ -347,6 +347,16 @@ export interface GrepMatch {
   ranges: [number, number][];
 }
 
+/**
+ * A change made from the Files panel. Create makes missing folders above the
+ * path; rename never overwrites; delete moves to the system's trash unless
+ * `permanent`. Nothing inside `.git` or outside the folder is touched.
+ */
+export type FileChange =
+  | { op: "create"; path: string; folder?: boolean }
+  | { op: "rename"; from: string; to: string }
+  | { op: "delete"; path: string; permanent?: boolean };
+
 /** One changed file in a thread's folder, from `git status`. */
 export interface GitFile {
   path: string;
@@ -426,6 +436,8 @@ export type ClientMessage =
    * same connection ends the one before, which then gets no answer.
    */
   | { t: "files.grep"; requestId: string; cwd: string; query: string; matchCase?: boolean }
+  /** Add, rename or delete a file or folder from the Files panel. Paths are relative to `cwd`. */
+  | { t: "files.change"; requestId: string; cwd: string; change: FileChange }
   /**
    * Save a file edited in the Files panel: only a UTF-8 text file that already
    * exists inside `cwd` (never in `.git`). With `version` (from file.content or
@@ -519,6 +531,12 @@ export type ServerMessage =
   | { t: "file.content"; cwd: string; path: string; text: string | null; note?: string; version?: string; readOnly?: string }
   /** The answer to files.grep, in file order; `truncated` when more lines matched than it carries. */
   | { t: "files.found"; requestId: string; cwd: string; query: string; matches: GrepMatch[]; truncated?: boolean; error?: string }
+  /**
+   * The answer to files.change: `path` is where the file or folder now is (for
+   * create and rename). `noTrash` says a delete failed because this system has
+   * no trash; sending it again with `permanent` deletes for good.
+   */
+  | { t: "files.changed"; requestId: string; cwd: string; change: FileChange; path?: string; error?: string; noTrash?: boolean }
   /** The answer to file.write: the new `version` once written, else `conflict` or `error`. */
   | { t: "file.saved"; requestId: string; cwd: string; path: string; version?: string; conflict?: boolean; error?: string }
   /** Output of a shell; `replayFor` marks the recent output sent to one terminal.open. */

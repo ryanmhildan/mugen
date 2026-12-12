@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { folderFiles, rankFiles, readFolderFile, walkFiles, writeFolderFile } from "../src/files.ts";
+import { folderFiles, forgetFiles, rankFiles, readFolderFile, walkFiles, writeFolderFile } from "../src/files.ts";
 
 const files = [
   "README.md",
@@ -56,6 +56,10 @@ test("in a repository, git's list leaves out ignored files", async () => {
   // From a subfolder, paths are relative to it.
   assert.deepEqual((await folderFiles(join(dir, "src"))).sort(), ["deep/util.ts", "main.ts"]);
   await assert.rejects(folderFiles(join(dir, "missing")), /not a folder/);
+  // A tracked file deleted from the disk is still in the index, but not in the list.
+  rmSync(join(dir, "src", "main.ts"));
+  forgetFiles();
+  assert.deepEqual((await folderFiles(dir)).sort(), [".gitignore", "notes.txt", "src/deep/util.ts"]);
 });
 
 test("readFolderFile shows text files inside the folder only", () => {

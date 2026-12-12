@@ -4,13 +4,16 @@ import {
   draftKept,
   draftPaths,
   type DraftStorage,
+  dropDrafts,
   eolOf,
   flushDrafts,
   getDraft,
   loadDrafts,
+  moveDrafts,
   parseStoredDraft,
   sameText,
   setDraft,
+  underPath,
   withEol,
 } from "../src/app/drafts.ts";
 
@@ -107,6 +110,22 @@ test("a draft the storage has no room for stays in memory and says so", () => {
   setDraft("C:\\one", "big.ts", { doc: "short again", base: "a", version: "v1" });
   flushDrafts();
   assert.ok(draftKept("C:\\one", "big.ts"));
+});
+
+test("drafts follow a rename and go with a delete", () => {
+  loadDrafts(null);
+  const d = (doc: string) => ({ doc, base: "", version: "v1" });
+  setDraft("C:\\one", "src/a.ts", d("a"));
+  setDraft("C:\\one", "src/lib/b.ts", d("b"));
+  setDraft("C:\\one", "src-old/c.ts", d("c"));
+  moveDrafts("C:\\one", "src", "code");
+  assert.deepEqual(draftPaths("C:\\one").sort(), ["code/a.ts", "code/lib/b.ts", "src-old/c.ts"]);
+  assert.equal(getDraft("C:\\one", "code/lib/b.ts")?.doc, "b");
+  moveDrafts("C:\\one", "code/a.ts", "code/z.ts");
+  assert.equal(getDraft("C:\\one", "code/z.ts")?.doc, "a");
+  dropDrafts("C:\\one", "code");
+  assert.deepEqual(draftPaths("C:\\one"), ["src-old/c.ts"]);
+  assert.ok(underPath("a/b", "a") && underPath("a", "a") && !underPath("ab", "a"));
 });
 
 test("saved text keeps the file's own line endings", () => {

@@ -7,8 +7,9 @@ import { ProviderRegistry } from "./providers/registry.ts";
 import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
 import { serveAttachment } from "./attachments.ts";
-import { folderFiles, rankFiles, readFolderFile, writeFolderFile } from "./files.ts";
+import { createInFolder, deleteInFolder, folderFiles, forgetFiles, rankFiles, readFolderFile, renameInFolder, writeFolderFile } from "./files.ts";
 import { grepFolder } from "./grep.ts";
+import { NoTrash } from "./trash.ts";
 import { TerminalHub } from "./terminal.ts";
 import { agentCommands } from "./commands.ts";
 import { chooseFolderNative } from "./folderDialog.ts";
@@ -52,6 +53,17 @@ const allWorktrees = () => listWorktrees(worktreeRepos(), orchestrator.listThrea
 
 /** Each connection's running files.grep, ended when it asks for another. */
 const searches = new WeakMap<WebSocket, AbortController>();
+
+/** A file system error in words, without the full path Node puts in it. */
+function fileError(err: unknown): string {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code === "EEXIST") return "Something with that name is already there.";
+  if (code === "ENOTDIR") return "A file is in the way where a folder should be.";
+  if (code === "EINVAL" || code === "ENAMETOOLONG") return "That name isn't allowed here.";
+  if (code === "EPERM" || code === "EACCES" || code === "EBUSY") return "The system didn't allow it. Is it open in another program?";
+  if (code === "ENOTEMPTY") return "That folder isn't empty.";
+  return err instanceof Error ? err.message : String(err);
+}
 
 const fail = (ws: WebSocket) => (err: unknown) =>
   send(ws, { t: "error", message: err instanceof Error ? err.message : String(err) });
@@ -107,6 +119,19 @@ function handle(ws: WebSocket, msg: ClientMessage, viewer: (msg: ServerMessage) 
         .then((found) => !search.signal.aborted && send(ws, { ...answer, ...found }))
         .catch((err: unknown) => !search.signal.aborted && send(ws, { ...answer, matches: [], error: err instanceof Error ? err.message : String(err) }))
         .finally(() => searches.get(ws) === search && searches.delete(ws));
+    }
+    case "files.change": {
+      const { change } = msg;
+      const answer = { t: "files.changed" as const, requestId: msg.requestId, cwd: msg.cwd, change };
+      const done = async (): Promise<string | undefined> => {
+        if (change.op === "create") return createInFolder(msg.cwd, change.path, change.folder === true);
+        if (change.op === "rename") return renameInFolder(msg.cwd, change.from, change.to);
+        await deleteInFolder(msg.cwd, change.path, change.permanent === true);
+      };
+      return void done()
+        .then((path) => send(ws, { ...answer, ...(path ? { path } : {}) }))
+        .catch((err: unknown) => send(ws, { ...answer, error: fileError(err), ...(err instanceof NoTrash ? { noTrash: true } : {}) }))
+        .finally(forgetFiles);
     }
     case "file.write": {
       const answer = { t: "file.saved" as const, requestId: msg.requestId, cwd: msg.cwd, path: msg.path };

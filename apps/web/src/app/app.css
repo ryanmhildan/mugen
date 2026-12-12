@@ -1691,10 +1691,59 @@ body.dragging-tab * {
 .files__item--file {
   padding-left: calc(var(--space-2) + 13px + var(--space-2));
 }
+/* In the tree, a file's icon lines up with the folder icons beside it (past their chevron). */
+.files__tree-file {
+  padding-inline-start: calc(var(--space-2) + var(--depth, 0) * var(--space-4) + 13px + var(--space-2));
+}
+/* A row with its actions, which show on hover or keyboard focus. */
+.files__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.files__row > .files__item {
+  flex: 1;
+  min-width: 0;
+}
+.files__actions {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  display: flex;
+  gap: 1px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  opacity: 0;
+  pointer-events: none;
+}
+.files__row:hover .files__actions,
+.files__row:focus-within .files__actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.files__row:hover > .files__item {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.files__naming {
+  cursor: default;
+}
+.files__naming .ui-input {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 1px var(--space-2);
+  font-size: var(--text-sm);
+}
+.files__busy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-1);
+}
 .files__chevron {
   transition: transform var(--duration-fast) var(--ease);
 }
-[aria-expanded="true"] > .files__item .files__chevron {
+[aria-expanded="true"] > .files__row > .files__item .files__chevron {
   transform: rotate(90deg);
 }
 .files__name {

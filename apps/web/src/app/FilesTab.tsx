@@ -1,21 +1,24 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CaseSensitive, ChevronRight, FileText, Folder, Pencil, RefreshCw, RotateCcw, TextSearch, WrapText } from "lucide-react";
-import type { ClientMessage, GrepMatch } from "@mugen/contracts";
+import { ArrowLeft, CaseSensitive, FilePlus, FileText, FolderPlus, Pencil, RefreshCw, RotateCcw, TextSearch, WrapText } from "lucide-react";
+import type { ClientMessage, FileChange, GrepMatch, ServerMessage } from "@mugen/contracts";
 import { Button, IconButton, Input, Spinner } from "../design/components.tsx";
 import type { Listen } from "../useMugen.ts";
-import { draftKept, draftPaths, eolOf, getDraft, sameText, setDraft, useDrafts, withEol } from "./drafts.ts";
-import { buildTree, filterFiles, type TreeDir } from "./fileTree.ts";
+import { draftKept, draftPaths, dropDrafts, eolOf, getDraft, moveDrafts, sameText, setDraft, underPath, useDrafts, withEol } from "./drafts.ts";
+import { buildTree, filterFiles } from "./fileTree.ts";
 import { foundSummary, groupMatches, markRanges, MIN_QUERY } from "./findInFiles.ts";
+import { Dir, NameInput, Row, type Naming, type RowActions } from "./TreeRows.tsx";
 
 const CodeView = lazy(() => import("../design/CodeView.tsx").then((m) => ({ default: m.CodeView })));
 
 // The thread's folder: its files as a tree (git's list in a repository, so
 // ignored files stay out), and one file at a time, which Edit turns into an
 // editor. Unsaved edits are kept as drafts (drafts.ts, in localStorage, so
-// they outlast a restart) until saved or discarded; a save names the version it started from, so a file that changed
-// on disk meanwhile (an agent's edit, say) is never overwritten unasked.
-// The bar's search finds files by name, or with "Search inside files" the
-// lines that contain the text (files.grep), grouped by file.
+// they outlast a restart) until saved or discarded; a save names the version
+// it started from, so a file that changed on disk meanwhile (an agent's edit,
+// say) is never overwritten unasked. The bar's search finds files by name, or
+// with "Search inside files" the lines that contain the text (files.grep),
+// grouped by file. Files and folders are added, renamed and deleted (to the
+// system's trash) from the tree (files.change).
 
 type Found = { cwd: string; matches: GrepMatch[]; truncated: boolean; error?: string };
 
@@ -33,6 +36,13 @@ type Shown = {
 
 let saves = 0;
 let greps = 0;
+let changes = 0;
+
+/** What the system calls its trash, for the delete question. */
+const TRASH = typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent) ? "Recycle Bin" : "trash";
+const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+/** Every folder above `path`, outermost first. */
+const foldersAbove = (path: string) => path.split("/").slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join("/"));
 
 export default function FilesTab(props: {
   cwd: string;
@@ -47,8 +57,8 @@ export default function FilesTab(props: {
   onPath: (path: string | null) => void;
   /** Shows a file at a line, for search results. */
   onOpen?: (path: string, line?: number) => void;
-  /** After a file is saved, e.g. to read git status again. */
-  onSaved?: () => void;
+  /** After the tab changed something on disk (a save, a new file, a rename, a delete), e.g. to read git status again. */
+  onChanged?: () => void;
 }) {
   const { cwd, send, listen } = props;
   const path = props.path ?? null;
@@ -70,8 +80,17 @@ export default function FilesTab(props: {
   const [searching, setSearching] = useState(false);
   const grepId = useRef<string | null>(null);
   const searchBox = useRef<HTMLInputElement>(null);
-  const onSaved = useRef(props.onSaved);
-  onSaved.current = props.onSaved;
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [changeError, setChangeError] = useState<string | null>(null);
+  /** Folders made here that hold no file yet: the list from the server can't show them. */
+  const [made, setMade] = useState<string[]>([]);
+  const changeId = useRef<string | null>(null);
+  /** A file just made, to open for editing once it is read. */
+  const editNext = useRef<string | null>(null);
+  const onChanged = useRef(props.onChanged);
+  onChanged.current = props.onChanged;
+  const answered = useRef<(msg: Extract<ServerMessage, { t: "files.changed" }>) => void>(() => {});
   useDrafts();
   const edited = new Set(draftPaths(cwd));
   const draft = path ? getDraft(cwd, path) : undefined;
@@ -88,9 +107,18 @@ export default function FilesTab(props: {
           setSearching(false);
           setFound({ cwd: msg.cwd, matches: msg.matches, truncated: msg.truncated === true, error: msg.error });
         }
+        if (msg.t === "files.changed" && msg.requestId === changeId.current) {
+          changeId.current = null;
+          setChanging(false);
+          answered.current(msg);
+        }
         if (msg.t === "file.content" && msg.cwd === cwd) {
           const { t: _, ...shown } = msg;
           setFile(msg.text === null ? shown : { ...shown, base: msg.text });
+          if (msg.path === editNext.current) {
+            editNext.current = null;
+            if (msg.text !== null && !msg.readOnly) setEditing(true);
+          }
         }
         if (msg.t === "file.saved" && msg.requestId === pending.current?.id) {
           const done = pending.current;
@@ -109,17 +137,92 @@ export default function FilesTab(props: {
           // Typing may have gone on while it saved: what is left stays a draft.
           const d = getDraft(done.cwd, done.path);
           if (d) setDraft(done.cwd, done.path, sameText(d.doc, done.text) ? null : { ...d, base: done.text, version });
-          onSaved.current?.();
+          onChanged.current?.();
         }
       }),
     [cwd, listen],
   );
 
-  const refresh = () => {
-    setFiles(null);
+  /** Asks for the list again; `quiet` keeps the old one showing meanwhile. */
+  const refresh = (quiet = false) => {
+    if (!quiet) setFiles(null);
     send({ t: "files.list", cwd });
   };
-  useEffect(refresh, [cwd]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    refresh();
+    setNaming(null);
+    setMade([]);
+    setChangeError(null);
+  }, [cwd]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const change = (c: FileChange) => {
+    const id = `change-${++changes}`;
+    changeId.current = id;
+    setNaming(null);
+    setChanging(true);
+    setChangeError(null);
+    send({ t: "files.change", requestId: id, cwd, change: c });
+  };
+  // Kept in a ref, so the listener (set up once per folder) sees this render's state.
+  answered.current = (msg) => {
+    const c = msg.change;
+    if (msg.noTrash && c.op === "delete" && !c.permanent) {
+      if (confirm(`There's no trash Mugen can use on this system. Delete ${c.path} for good? This can't be undone.`)) {
+        change({ ...c, permanent: true });
+      }
+      return;
+    }
+    if (msg.error) return setChangeError(msg.error);
+    const at = msg.path ?? "";
+    const moved = (p: string, from: string) => (underPath(p, from) ? at + p.slice(from.length) : p);
+    if (c.op === "create") {
+      setOpen((o) => new Set([...o, ...foldersAbove(at)]));
+      if (c.folder) setMade((m) => [...m, at]);
+      else {
+        editNext.current = at;
+        setPath(at);
+      }
+    } else if (c.op === "rename") {
+      moveDrafts(cwd, c.from, at);
+      setOpen((o) => new Set([...o].map((p) => moved(p, c.from)).concat(foldersAbove(at))));
+      setMade((m) => m.map((p) => moved(p, c.from)));
+    } else {
+      dropDrafts(cwd, c.path);
+      setOpen((o) => new Set([...o].filter((p) => !underPath(p, c.path))));
+      setMade((m) => m.filter((p) => !underPath(p, c.path)));
+    }
+    refresh(true);
+    onChanged.current?.();
+  };
+
+  const actions: RowActions = {
+    naming,
+    onName: (n) => {
+      setChangeError(null);
+      // A new file or folder is typed in the tree, inside its open folder.
+      if (n?.op === "create") {
+        setQuery("");
+        if (n.parent) setOpen((o) => new Set([...o, n.parent, ...foldersAbove(n.parent)]));
+      }
+      setNaming(n);
+    },
+    onNamed: (name) => {
+      if (!naming) return;
+      const clean = name.trim().replace(/\\/g, "/");
+      if (naming.op === "create") {
+        change({ op: "create", path: naming.parent ? `${naming.parent}/${clean}` : clean, folder: naming.folder });
+      } else {
+        const parent = parentOf(naming.path);
+        change({ op: "rename", from: naming.path, to: parent ? `${parent}/${clean}` : clean });
+      }
+    },
+    onDelete: (p, folder) => {
+      const unsaved = draftPaths(cwd).some((d) => underPath(d, p));
+      const what = folder ? `the folder ${p} and everything in it` : p;
+      if (!confirm(`Move ${what} to the ${TRASH}?${unsaved ? " Its unsaved changes will be lost." : ""}`)) return;
+      change({ op: "delete", path: p });
+    },
+  };
 
   const grep = () => {
     if (!inside || needle.trim().length < MIN_QUERY) {
@@ -180,7 +283,7 @@ export default function FilesTab(props: {
     read(path);
   };
 
-  const tree = useMemo(() => (files ? buildTree(files) : null), [files]);
+  const tree = useMemo(() => (files ? buildTree(files, made) : null), [files, made]);
   const matches = useMemo(() => (files && query.trim() ? filterFiles(files, query) : null), [files, query]);
 
   if (path) {
@@ -308,13 +411,34 @@ export default function FilesTab(props: {
             <CaseSensitive size={14} />
           </IconButton>
         )}
+        {!inside && (
+          <>
+            <IconButton label="New file" size="sm" onClick={() => actions.onName({ op: "create", parent: "", folder: false })}>
+              <FilePlus size={14} />
+            </IconButton>
+            <IconButton label="New folder" size="sm" onClick={() => actions.onName({ op: "create", parent: "", folder: true })}>
+              <FolderPlus size={14} />
+            </IconButton>
+          </>
+        )}
         <IconButton label="Search inside files" size="sm" aria-pressed={inside} onClick={lookInside}>
           <TextSearch size={14} />
         </IconButton>
-        <IconButton label={inside ? "Search again" : "List the files again"} size="sm" onClick={inside ? grep : refresh}>
-          <RefreshCw size={14} />
-        </IconButton>
+        {changing ? (
+          <span className="files__busy" role="status" aria-label="Working">
+            <Spinner />
+          </span>
+        ) : (
+          <IconButton label={inside ? "Search again" : "List the files again"} size="sm" onClick={() => (inside ? grep() : refresh())}>
+            <RefreshCw size={14} />
+          </IconButton>
+        )}
       </div>
+      {changeError && !inside && (
+        <div className="files__problem" role="alert">
+          <span>{changeError}</span>
+        </div>
+      )}
       {inside ? (
         <SearchResults
           found={found?.cwd === cwd ? found : null}
@@ -331,17 +455,23 @@ export default function FilesTab(props: {
               <Spinner /> Listing files…
             </p>
           )}
-          {files?.length === 0 && !error && <p className="files__note">No files here.</p>}
+          {files?.length === 0 && !error && !naming && made.length === 0 && <p className="files__note">No files here.</p>}
           {matches
-            ? matches.map((f) => (
-                <button key={f} type="button" className="files__item" onClick={() => setPath(f)} title={f}>
-                  <FileText size={14} />
-                  <span className="files__name">{f.slice(f.lastIndexOf("/") + 1)}</span>
-                  {edited.has(f) && <span className="files__edited" aria-label="Unsaved changes" />}
-                  <span className="files__dir">{f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : ""}</span>
-                </button>
-              ))
-            : tree && <Dir dir={tree} depth={0} open={open} edited={edited} onToggle={toggle} onFile={setPath} />}
+            ? matches.map((f) =>
+                naming?.op === "rename" && naming.path === f ? (
+                  <NameInput key={f} folder={false} initial={f.slice(f.lastIndexOf("/") + 1)} label={`New name for ${f}`} actions={actions} />
+                ) : (
+                  <Row key={f} path={f} folder={false} actions={actions}>
+                    <button type="button" className="files__item" onClick={() => setPath(f)} title={f}>
+                      <FileText size={14} />
+                      <span className="files__name">{f.slice(f.lastIndexOf("/") + 1)}</span>
+                      {edited.has(f) && <span className="files__edited" aria-label="Unsaved changes" />}
+                      <span className="files__dir">{f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : ""}</span>
+                    </button>
+                  </Row>
+                ),
+              )
+            : tree && <Dir dir={tree} depth={0} open={open} edited={edited} onToggle={toggle} onFile={setPath} actions={actions} />}
           {matches?.length === 0 && <p className="files__note">No file matches.</p>}
         </div>
       )}
@@ -402,42 +532,5 @@ function SearchResults(props: {
       ))}
       {found?.truncated && !found.error && <p className="files__note">Only the first {found.matches.length} lines are shown. Search for something longer to narrow it down.</p>}
     </div>
-  );
-}
-
-function Dir(props: {
-  dir: TreeDir;
-  depth: number;
-  open: Set<string>;
-  /** Files with unsaved edits. */
-  edited: Set<string>;
-  onToggle: (path: string) => void;
-  onFile: (path: string) => void;
-}) {
-  const { dir, depth } = props;
-  const indent = { paddingInlineStart: `calc(var(--space-2) + ${depth} * var(--space-4))` };
-  return (
-    <>
-      {dir.dirs.map((d) => {
-        const expanded = props.open.has(d.path);
-        return (
-          <div key={d.path} role="treeitem" aria-expanded={expanded}>
-            <button type="button" className="files__item" style={indent} onClick={() => props.onToggle(d.path)}>
-              <ChevronRight size={13} className="files__chevron" />
-              <Folder size={14} />
-              <span className="files__name">{d.name}</span>
-            </button>
-            {expanded && <Dir {...props} dir={d} depth={depth + 1} />}
-          </div>
-        );
-      })}
-      {dir.files.map((f) => (
-        <button key={f.path} type="button" role="treeitem" className="files__item files__item--file" style={indent} onClick={() => props.onFile(f.path)}>
-          <FileText size={14} />
-          <span className="files__name">{f.name}</span>
-          {props.edited.has(f.path) && <span className="files__edited" aria-label="Unsaved changes" />}
-        </button>
-      ))}
-    </>
   );
 }

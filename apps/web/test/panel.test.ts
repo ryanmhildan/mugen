@@ -26,6 +26,11 @@ test("buildTree puts folders first, sorted the way a file manager does", () => {
   const src = tree.dirs[1];
   assert.deepEqual(src.dirs.map((d) => d.path), ["src/lib"]);
   assert.deepEqual(src.files.map((f) => f.name), ["a2.ts", "a10.ts", "b.ts"]);
+  // Empty folders the list can't show come from the second argument.
+  const withEmpty = buildTree(["src/b.ts"], ["empty", "src/new/deeper", ""]);
+  assert.deepEqual(withEmpty.dirs.map((d) => d.path), ["empty", "src"]);
+  assert.deepEqual(withEmpty.dirs[1].dirs.map((d) => d.path), ["src/new"]);
+  assert.deepEqual(withEmpty.dirs[1].dirs[0].dirs.map((d) => d.path), ["src/new/deeper"]);
 });
 
 test("filterFiles needs every word and ranks file names first", () => {

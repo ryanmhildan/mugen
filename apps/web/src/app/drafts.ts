@@ -71,6 +71,23 @@ export function draftPaths(cwd: string): string[] {
   return [...drafts.keys()].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
 }
 
+/** Whether `path` is `at` or inside the folder `at`. */
+export const underPath = (path: string, at: string) => path === at || path.startsWith(`${at}/`);
+
+/** Moves the drafts of a renamed file, or of everything in a renamed folder. */
+export function moveDrafts(cwd: string, from: string, to: string) {
+  for (const path of draftPaths(cwd).filter((p) => underPath(p, from))) {
+    const draft = getDraft(cwd, path)!;
+    setDraft(cwd, path, null);
+    setDraft(cwd, to + path.slice(from.length), draft);
+  }
+}
+
+/** Drops the drafts of a deleted file, or of everything in a deleted folder. */
+export function dropDrafts(cwd: string, at: string) {
+  for (const path of draftPaths(cwd).filter((p) => underPath(p, at))) setDraft(cwd, path, null);
+}
+
 /** Writes the drafts changed since the last write. */
 export function flushDrafts() {
   clearTimeout(timer);

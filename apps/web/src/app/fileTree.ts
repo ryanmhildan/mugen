@@ -9,8 +9,11 @@ export interface TreeDir {
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
 
-/** Folders first, then files, each sorted by name the way a file manager does. */
-export function buildTree(paths: string[]): TreeDir {
+/**
+ * Folders first, then files, each sorted by name the way a file manager does.
+ * `folders` adds folders the list can't show, such as empty ones just made.
+ */
+export function buildTree(paths: string[], folders: Iterable<string> = []): TreeDir {
   const root: TreeDir = { name: "", path: "", dirs: [], files: [] };
   const dirs = new Map<string, TreeDir>([["", root]]);
   const dirOf = (path: string): TreeDir => {
@@ -28,6 +31,7 @@ export function buildTree(paths: string[]): TreeDir {
     const cut = path.lastIndexOf("/");
     dirOf(cut < 0 ? "" : path.slice(0, cut)).files.push({ name: path.slice(cut + 1), path });
   }
+  for (const folder of folders) if (folder) dirOf(folder);
   for (const dir of dirs.values()) {
     dir.dirs.sort(byName);
     dir.files.sort(byName);
