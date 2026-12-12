@@ -62,8 +62,8 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   the thread's changes, its files with syntax highlighting, as many real
   shells in the project folder as you need (they keep running while you
   switch threads) and as many browser tabs, for the app the agent is
-  building. Press + to add one, as in a browser. Click a file path in the
-  chat to open it there.
+  building. Press + to add one, as in a browser, and drag tabs to reorder
+  them. Click a file path in the chat or in Review to open it there.
 - **Show, don't describe.** Paste, drop or attach screenshots and other images,
   and every agent sees them. Type `@` to mention a file of the project.
 - **Commands at hand.** Type `/` to switch the access level, open a new
@@ -235,6 +235,8 @@ it).
 - [x] Open file paths from the chat in the Files tab
 - [x] Reasoning levels for OpenCode models
 - [x] v0.6.1 release: clickable paths, OpenCode reasoning
+- [x] Open Review files in the Files tab; move side panel tabs
+- [x] v0.6.2 release: Review to Files, tab order, subfolder diffs
 - [ ] macOS builds
 - [ ] Remote access with authentication
 
