@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, FileText, Folder, Pencil, RefreshCw, RotateCcw, WrapText } from "lucide-react";
-import type { ClientMessage } from "@mugen/contracts";
+import { ArrowLeft, CaseSensitive, ChevronRight, FileText, Folder, Pencil, RefreshCw, RotateCcw, TextSearch, WrapText } from "lucide-react";
+import type { ClientMessage, GrepMatch } from "@mugen/contracts";
 import { Button, IconButton, Input, Spinner } from "../design/components.tsx";
 import type { Listen } from "../useMugen.ts";
 import { draftKept, draftPaths, eolOf, getDraft, sameText, setDraft, useDrafts, withEol } from "./drafts.ts";
 import { buildTree, filterFiles, type TreeDir } from "./fileTree.ts";
+import { foundSummary, groupMatches, markRanges, MIN_QUERY } from "./findInFiles.ts";
 
 const CodeView = lazy(() => import("../design/CodeView.tsx").then((m) => ({ default: m.CodeView })));
 
@@ -13,6 +14,10 @@ const CodeView = lazy(() => import("../design/CodeView.tsx").then((m) => ({ defa
 // editor. Unsaved edits are kept as drafts (drafts.ts, in localStorage, so
 // they outlast a restart) until saved or discarded; a save names the version it started from, so a file that changed
 // on disk meanwhile (an agent's edit, say) is never overwritten unasked.
+// The bar's search finds files by name, or with "Search inside files" the
+// lines that contain the text (files.grep), grouped by file.
+
+type Found = { cwd: string; matches: GrepMatch[]; truncated: boolean; error?: string };
 
 type Shown = {
   cwd: string;
@@ -27,6 +32,7 @@ type Shown = {
 };
 
 let saves = 0;
+let greps = 0;
 
 export default function FilesTab(props: {
   cwd: string;
@@ -39,6 +45,8 @@ export default function FilesTab(props: {
   /** Changes on every request to show a file, so it is read again and the line shown again. */
   reveal?: number;
   onPath: (path: string | null) => void;
+  /** Shows a file at a line, for search results. */
+  onOpen?: (path: string, line?: number) => void;
   /** After a file is saved, e.g. to read git status again. */
   onSaved?: () => void;
 }) {
@@ -55,6 +63,13 @@ export default function FilesTab(props: {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<{ path: string; conflict: boolean; note: string } | null>(null);
   const pending = useRef<{ id: string; cwd: string; path: string; text: string } | null>(null);
+  const [inside, setInside] = useState(false);
+  const [needle, setNeedle] = useState("");
+  const [matchCase, setMatchCase] = useState(false);
+  const [found, setFound] = useState<Found | null>(null);
+  const [searching, setSearching] = useState(false);
+  const grepId = useRef<string | null>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
   const onSaved = useRef(props.onSaved);
   onSaved.current = props.onSaved;
   useDrafts();
@@ -67,6 +82,11 @@ export default function FilesTab(props: {
         if (msg.t === "files.list" && msg.cwd === cwd) {
           setFiles(msg.files);
           setError(msg.error ?? null);
+        }
+        if (msg.t === "files.found" && msg.requestId === grepId.current) {
+          grepId.current = null;
+          setSearching(false);
+          setFound({ cwd: msg.cwd, matches: msg.matches, truncated: msg.truncated === true, error: msg.error });
         }
         if (msg.t === "file.content" && msg.cwd === cwd) {
           const { t: _, ...shown } = msg;
@@ -100,6 +120,23 @@ export default function FilesTab(props: {
     send({ t: "files.list", cwd });
   };
   useEffect(refresh, [cwd]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const grep = () => {
+    if (!inside || needle.trim().length < MIN_QUERY) {
+      grepId.current = null;
+      setSearching(false);
+      return setFound(null);
+    }
+    const id = `grep-${++greps}`;
+    grepId.current = id;
+    setSearching(true);
+    send({ t: "files.grep", requestId: id, cwd, query: needle, matchCase });
+  };
+  // Searches a moment after typing stops.
+  useEffect(() => {
+    const timer = setTimeout(grep, 250);
+    return () => clearTimeout(timer);
+  }, [inside, needle, matchCase, cwd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const read = (p: string) => {
     setFile(null);
@@ -250,34 +287,120 @@ export default function FilesTab(props: {
     setOpen(next);
   };
 
+  const lookInside = () => {
+    setInside(!inside);
+    searchBox.current?.focus();
+  };
+  const openAt = (p: string, line?: number) => (props.onOpen ? props.onOpen(p, line) : setPath(p));
+
   return (
     <div className="files">
       <div className="files__bar">
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a file" aria-label="Find a file" />
-        <IconButton label="List the files again" size="sm" onClick={refresh}>
+        <Input
+          ref={searchBox}
+          value={inside ? needle : query}
+          onChange={(e) => (inside ? setNeedle : setQuery)(e.target.value)}
+          placeholder={inside ? "Search inside files" : "Find a file"}
+          aria-label={inside ? "Search inside files" : "Find a file"}
+        />
+        {inside && (
+          <IconButton label="Match case" size="sm" aria-pressed={matchCase} onClick={() => setMatchCase(!matchCase)}>
+            <CaseSensitive size={14} />
+          </IconButton>
+        )}
+        <IconButton label="Search inside files" size="sm" aria-pressed={inside} onClick={lookInside}>
+          <TextSearch size={14} />
+        </IconButton>
+        <IconButton label={inside ? "Search again" : "List the files again"} size="sm" onClick={inside ? grep : refresh}>
           <RefreshCw size={14} />
         </IconButton>
       </div>
-      <div className="files__list" role="tree" aria-label="Files">
-        {error && <p className="files__note">{error}</p>}
-        {!files && !error && (
-          <p className="files__note">
-            <Spinner /> Listing files…
-          </p>
-        )}
-        {files?.length === 0 && !error && <p className="files__note">No files here.</p>}
-        {matches
-          ? matches.map((f) => (
-              <button key={f} type="button" className="files__item" onClick={() => setPath(f)} title={f}>
-                <FileText size={14} />
-                <span className="files__name">{f.slice(f.lastIndexOf("/") + 1)}</span>
-                {edited.has(f) && <span className="files__edited" aria-label="Unsaved changes" />}
-                <span className="files__dir">{f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : ""}</span>
-              </button>
-            ))
-          : tree && <Dir dir={tree} depth={0} open={open} edited={edited} onToggle={toggle} onFile={setPath} />}
-        {matches?.length === 0 && <p className="files__note">No file matches.</p>}
-      </div>
+      {inside ? (
+        <SearchResults
+          found={found?.cwd === cwd ? found : null}
+          searching={searching}
+          short={needle.trim().length < MIN_QUERY}
+          edited={edited}
+          onOpen={openAt}
+        />
+      ) : (
+        <div className="files__list" role="tree" aria-label="Files">
+          {error && <p className="files__note">{error}</p>}
+          {!files && !error && (
+            <p className="files__note">
+              <Spinner /> Listing files…
+            </p>
+          )}
+          {files?.length === 0 && !error && <p className="files__note">No files here.</p>}
+          {matches
+            ? matches.map((f) => (
+                <button key={f} type="button" className="files__item" onClick={() => setPath(f)} title={f}>
+                  <FileText size={14} />
+                  <span className="files__name">{f.slice(f.lastIndexOf("/") + 1)}</span>
+                  {edited.has(f) && <span className="files__edited" aria-label="Unsaved changes" />}
+                  <span className="files__dir">{f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : ""}</span>
+                </button>
+              ))
+            : tree && <Dir dir={tree} depth={0} open={open} edited={edited} onToggle={toggle} onFile={setPath} />}
+          {matches?.length === 0 && <p className="files__note">No file matches.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SearchResults(props: {
+  found: Found | null;
+  searching: boolean;
+  /** Too little typed to search. */
+  short: boolean;
+  edited: Set<string>;
+  onOpen: (path: string, line?: number) => void;
+}) {
+  const { found } = props;
+  const groups = useMemo(() => groupMatches(found?.matches ?? []), [found]);
+  if (props.short) return <p className="files__note">Type at least {MIN_QUERY} characters to search the files of this folder.</p>;
+  return (
+    <div className="files__list" aria-label="Search results" aria-busy={props.searching}>
+      {props.searching && !found && (
+        <p className="files__note">
+          <Spinner /> Searching…
+        </p>
+      )}
+      {found?.error && <p className="files__note">{found.error}</p>}
+      {found && !found.error && found.matches.length === 0 && <p className="files__note">Nothing found.</p>}
+      {found && found.matches.length > 0 && (
+        <p className="grep__summary" role="status">
+          {foundSummary(found.matches.length, groups.length, found.truncated)}
+          {props.searching && <Spinner />}
+        </p>
+      )}
+      {groups.map((g) => (
+        <div key={g.path} className="grep__file">
+          <button type="button" className="files__item" onClick={() => props.onOpen(g.path)} title={g.path}>
+            <FileText size={14} />
+            <span className="files__name">{g.path.slice(g.path.lastIndexOf("/") + 1)}</span>
+            {props.edited.has(g.path) && <span className="files__edited" aria-label="Unsaved changes" />}
+            <span className="files__dir">{g.path.includes("/") ? g.path.slice(0, g.path.lastIndexOf("/")) : ""}</span>
+            <span className="grep__count">{g.matches.length}</span>
+          </button>
+          {g.matches.map((m) => (
+            <button
+              key={m.line}
+              type="button"
+              className="grep__line"
+              onClick={() => props.onOpen(m.path, m.line)}
+              aria-label={`${m.path} line ${m.line}: ${m.text}`}
+            >
+              <span className="grep__no">{m.line}</span>
+              <span className="grep__text">
+                {markRanges(m.text, m.ranges).map((piece, i) => (piece.mark ? <mark key={i}>{piece.text}</mark> : piece.text))}
+              </span>
+            </button>
+          ))}
+        </div>
+      ))}
+      {found?.truncated && !found.error && <p className="files__note">Only the first {found.matches.length} lines are shown. Search for something longer to narrow it down.</p>}
     </div>
   );
 }

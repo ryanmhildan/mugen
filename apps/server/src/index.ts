@@ -8,6 +8,7 @@ import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
 import { serveAttachment } from "./attachments.ts";
 import { folderFiles, rankFiles, readFolderFile, writeFolderFile } from "./files.ts";
+import { grepFolder } from "./grep.ts";
 import { TerminalHub } from "./terminal.ts";
 import { agentCommands } from "./commands.ts";
 import { chooseFolderNative } from "./folderDialog.ts";
@@ -48,6 +49,9 @@ async function threadGit(thread: Thread): Promise<GitStatus> {
 }
 
 const allWorktrees = () => listWorktrees(worktreeRepos(), orchestrator.listThreads());
+
+/** Each connection's running files.grep, ended when it asks for another. */
+const searches = new WeakMap<WebSocket, AbortController>();
 
 const fail = (ws: WebSocket) => (err: unknown) =>
   send(ws, { t: "error", message: err instanceof Error ? err.message : String(err) });
@@ -94,6 +98,16 @@ function handle(ws: WebSocket, msg: ClientMessage, viewer: (msg: ServerMessage) 
       } catch (err) {
         return send(ws, { t: "file.content", cwd: msg.cwd, path: msg.path, text: null, note: err instanceof Error ? err.message : String(err) });
       }
+    case "files.grep": {
+      searches.get(ws)?.abort();
+      const search = new AbortController();
+      searches.set(ws, search);
+      const answer = { t: "files.found" as const, requestId: msg.requestId, cwd: msg.cwd, query: msg.query };
+      return void grepFolder(msg.cwd, msg.query, msg.matchCase === true, search.signal)
+        .then((found) => !search.signal.aborted && send(ws, { ...answer, ...found }))
+        .catch((err: unknown) => !search.signal.aborted && send(ws, { ...answer, matches: [], error: err instanceof Error ? err.message : String(err) }))
+        .finally(() => searches.get(ws) === search && searches.delete(ws));
+    }
     case "file.write": {
       const answer = { t: "file.saved" as const, requestId: msg.requestId, cwd: msg.cwd, path: msg.path };
       try {

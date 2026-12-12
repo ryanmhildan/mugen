@@ -65,6 +65,8 @@
   --success: #5cc08a;
   --success-soft: rgb(92 192 138 / 0.15);
   --warning: #e3ac4a;
+  /* Text that a search found, in the Files tab's results (follows --warning in each theme). */
+  --find-match: color-mix(in srgb, var(--warning) 32%, transparent);
   --danger: #f06a5f;
   --danger-soft: rgb(240 106 95 / 0.12);
   --danger-border: rgb(240 106 95 / 0.35);

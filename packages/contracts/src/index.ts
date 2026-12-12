@@ -335,6 +335,18 @@ export interface ClaudeSessionInfo {
   threadId: string | null;
 }
 
+/** One line found by files.grep. */
+export interface GrepMatch {
+  /** Relative to the folder searched, with forward slashes. */
+  path: string;
+  /** 1-based. */
+  line: number;
+  /** The line without its indentation, cut around the first match when long ("…" marks a cut). */
+  text: string;
+  /** Where the query appears in `text`, as [start, end) offsets. */
+  ranges: [number, number][];
+}
+
 /** One changed file in a thread's folder, from `git status`. */
 export interface GitFile {
   path: string;
@@ -408,6 +420,12 @@ export type ClientMessage =
   | { t: "files.list"; cwd: string }
   /** One file's text, for the Files panel. `path` is relative to `cwd`. */
   | { t: "file.read"; cwd: string; path: string }
+  /**
+   * The lines of a folder's files that contain `query` as plain text, for the
+   * Files panel; case is ignored unless `matchCase`. A newer search from the
+   * same connection ends the one before, which then gets no answer.
+   */
+  | { t: "files.grep"; requestId: string; cwd: string; query: string; matchCase?: boolean }
   /**
    * Save a file edited in the Files panel: only a UTF-8 text file that already
    * exists inside `cwd` (never in `.git`). With `version` (from file.content or
@@ -499,6 +517,8 @@ export type ServerMessage =
    * file can be shown but not edited (it isn't UTF-8 text).
    */
   | { t: "file.content"; cwd: string; path: string; text: string | null; note?: string; version?: string; readOnly?: string }
+  /** The answer to files.grep, in file order; `truncated` when more lines matched than it carries. */
+  | { t: "files.found"; requestId: string; cwd: string; query: string; matches: GrepMatch[]; truncated?: boolean; error?: string }
   /** The answer to file.write: the new `version` once written, else `conflict` or `error`. */
   | { t: "file.saved"; requestId: string; cwd: string; path: string; version?: string; conflict?: boolean; error?: string }
   /** Output of a shell; `replayFor` marks the recent output sent to one terminal.open. */

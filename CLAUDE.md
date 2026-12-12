@@ -272,7 +272,18 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   replies (`files.list`, `file.content`, `terminal.*`) skip the reducer:
   `useMugen().listen` hands them to the tab that asked.
   - Files: `files.list` (the same list as @-mentions) as a tree
-    (`fileTree.ts`) with a filter; a file is read with `file.read`
+    (`fileTree.ts`) with a filter. "Search inside files" turns the filter
+    into a text search (`files.grep` → `files.found`, `grep.ts`): plain
+    text, case ignored unless Match case, at least 2 characters, sent
+    250 ms after typing stops. In a repository `git grep -n -z -I
+    --untracked -F` runs in the folder (ignored and binary files left
+    out); elsewhere the listed files under 1 MB are read one by one. At
+    most 500 lines (`truncated`) and 10 s; a newer search from the same
+    connection aborts the one before. Each line comes without its
+    indentation, cut around the first match when long, with `ranges` for
+    every match (`matchLine`), marked with `--find-match`; results are
+    grouped by file (`findInFiles.ts`) and open the file at the line
+    (`openFile`). A file is read with `file.read`
     (`readFolderFile`: realpath must stay in the folder, 1 MB cap, no binary)
     and shown in `design/CodeView.tsx` (CodeMirror 6, language from
     `@codemirror/language-data`, colors from `--code-*` tokens). The
