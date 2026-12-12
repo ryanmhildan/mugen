@@ -1,15 +1,17 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
-import { FolderTree, GitCompare, Globe, Plus, SquareTerminal, X } from "lucide-react";
+import { FileDiff as FileDiffIcon, FolderTree, GitCompare, Globe, Plus, SquareTerminal, X } from "lucide-react";
 import type { ClientMessage, FileDiff, GitStatus, StoredEvent, Thread } from "@mugen/contracts";
 import { IconButton, Kbd, MenuItem, Popover, Spinner } from "../design/components.tsx";
 import type { Listen } from "../useMugen.ts";
 import { ChangesPanel } from "./ChangesPanel.tsx";
+import DiffTab from "./DiffTab.tsx";
 import { getPrefs, setPrefs, usePrefs } from "./prefs.ts";
 import {
   addTab,
   closeTab,
   dropTarget,
   moveTab,
+  openDiff,
   openFile,
   openUrl,
   shiftTab,
@@ -30,6 +32,7 @@ export const KIND_ICONS: Record<PanelKind, (size: number) => ReactNode> = {
   files: (s) => <FolderTree size={s} />,
   terminal: (s) => <SquareTerminal size={s} />,
   browser: (s) => <Globe size={s} />,
+  diff: (s) => <FileDiffIcon size={s} />,
 };
 
 /** What the + menu offers; Review and Files come forward when already open. */
@@ -163,6 +166,19 @@ export function SidePanel(props: {
             events={props.events}
             status={props.git}
             files={props.gitFiles}
+            send={send}
+            onOpenFile={(ref) => onState((s) => openFile(s, ref.path, ref.line))}
+            onOpenDiff={(path) => onState((s) => openDiff(s, path))}
+          />
+        );
+      case "diff":
+        return (
+          <DiffTab
+            thread={thread}
+            path={tab.path ?? ""}
+            status={props.git}
+            files={props.gitFiles}
+            events={props.events}
             send={send}
             onOpenFile={(ref) => onState((s) => openFile(s, ref.path, ref.line))}
           />

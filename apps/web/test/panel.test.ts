@@ -9,6 +9,7 @@ import {
   closeTab,
   dropTarget,
   moveTab,
+  openDiff,
   openUrl,
   parsePanel,
   shiftTab,
@@ -130,4 +131,20 @@ test("dropTarget picks the tab past the pointer, and nothing where the tab alrea
   assert.equal(dropTarget(s, "files-1", 110, edges), undefined);
   assert.equal(dropTarget(s, "files-1", 160, edges), undefined);
   assert.equal(dropTarget(s, "browser-1", 390, edges), undefined);
+});
+
+test("openDiff opens one tab per file, named after the file", () => {
+  const one = openDiff(EMPTY_PANEL, "apps/web/src/App.tsx");
+  assert.deepEqual(one.tabs, [{ id: "diff-1", kind: "diff", n: 1, path: "apps/web/src/App.tsx" }]);
+  assert.equal(tabLabel(one.tabs[0]!), "App.tsx");
+  const two = openDiff(addTab(one, "files"), "README.md");
+  assert.equal(order(two), "diff-1 files-1 diff-2");
+  assert.equal(two.active, "diff-2");
+  // The same file again shows its tab.
+  const again = openDiff(two, "apps/web/src/App.tsx");
+  assert.equal(again.tabs.length, 3);
+  assert.equal(again.active, "diff-1");
+  assert.deepEqual(parsePanel(JSON.stringify(two)), two);
+  // A diff tab without its file is dropped.
+  assert.deepEqual(parsePanel(JSON.stringify({ tabs: [{ id: "diff-1", kind: "diff", n: 1 }] })).tabs, []);
 });

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, ChevronRight, GitBranch, GitMerge, RefreshCw, X } from "lucide-react";
+import { ArrowUpRight, ChevronRight, FileDiff as FileDiffIcon, GitBranch, GitMerge, RefreshCw, X } from "lucide-react";
 import type { ClientMessage, FileDiff, GitStatus, StoredEvent, Thread } from "@mugen/contracts";
 import { Button, DiffView, IconButton, Input, Spinner } from "../design/components.tsx";
 import { gitKey } from "../useMugen.ts";
@@ -38,6 +38,8 @@ export function ChangesPanel(props: {
   onClose?: () => void;
   /** Opens a file of the thread's folder, e.g. in the Files tab. */
   onOpenFile?: (ref: FileRef) => void;
+  /** Opens a file's changes in a tab of their own, by its path as git lists it. */
+  onOpenDiff?: (path: string) => void;
 }) {
   const { thread, status, send } = props;
   const [open, setOpen] = useState<string | null>(null);
@@ -114,6 +116,17 @@ export function ChangesPanel(props: {
                         <span className={`changes__code changes__code--${letter === "?" ? "new" : letter}`}>{letter}</span>
                         <span className="changes__path">{f.path}</span>
                       </button>
+                      {props.onOpenDiff && (
+                        <button
+                          type="button"
+                          className="tool__open"
+                          aria-label={`Open the changes to ${f.path} in a tab`}
+                          title={`Open the changes to ${f.path} in a tab`}
+                          onClick={() => props.onOpenDiff!(f.path)}
+                        >
+                          <FileDiffIcon size={13} />
+                        </button>
+                      )}
                       {openFile && (
                         <button
                           type="button"

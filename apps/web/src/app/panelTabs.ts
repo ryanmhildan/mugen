@@ -1,9 +1,9 @@
 // The side panel's open tabs, one list per thread, like a browser's tab strip:
 // Review and Files appear once, terminals and browsers as many times as the
-// user adds them. Saved in localStorage so a reload finds the same tabs (and
+// user adds them, and a diff tab once per file. Saved in localStorage so a reload finds the same tabs (and
 // the terminals, which keep running on the server).
 
-export type PanelKind = "review" | "files" | "terminal" | "browser";
+export type PanelKind = "review" | "files" | "terminal" | "browser" | "diff";
 
 export interface PanelTab {
   id: string;
@@ -14,7 +14,11 @@ export interface PanelTab {
   url?: string;
   /** A browser tab's page title. */
   title?: string;
-  /** The file the Files tab shows, relative to the thread's folder. */
+  /**
+   * The file the Files tab shows, relative to the thread's folder. For a diff
+   * tab, its file as git lists it (from the repository's root), or relative
+   * to the folder when the folder is not in a repository.
+   */
   path?: string;
   /** The line to bring into view in that file. */
   line?: number;
@@ -122,6 +126,15 @@ export function openFile(state: PanelState, path: string, line?: number): PanelS
   };
 }
 
+/** Shows one file's changes in a tab of their own: the one already open for that file, else a new one. */
+export function openDiff(state: PanelState, path: string): PanelState {
+  const open = state.tabs.find((t) => t.kind === "diff" && t.path === path);
+  if (open) return { ...state, active: open.id };
+  const n = Math.max(0, ...state.tabs.filter((t) => t.kind === "diff").map((t) => t.n)) + 1;
+  const tab: PanelTab = { id: `diff-${n}`, kind: "diff", n, path };
+  return { tabs: [...state.tabs, tab], active: tab.id };
+}
+
 /** Opens an address: in a browser tab with nothing loaded yet, else in a new one. */
 export function openUrl(state: PanelState, url: string): PanelState {
   const blank = state.tabs.find((t) => t.kind === "browser" && !t.url);
@@ -142,6 +155,8 @@ export function tabLabel(tab: PanelTab): string {
       return `Terminal ${tab.n}`;
     case "browser":
       return tab.title || hostOf(tab.url) || "New tab";
+    case "diff":
+      return tab.path ? tab.path.slice(tab.path.lastIndexOf("/") + 1) : "Diff";
   }
 }
 
@@ -154,7 +169,7 @@ function hostOf(url: string | undefined): string {
   }
 }
 
-const KINDS: ReadonlySet<string> = new Set(["review", "files", "terminal", "browser"]);
+const KINDS: ReadonlySet<string> = new Set(["review", "files", "terminal", "browser", "diff"]);
 
 /** A saved state, checked: anything malformed is dropped rather than trusted. */
 export function parsePanel(raw: string | null): PanelState {
@@ -170,7 +185,8 @@ export function parsePanel(raw: string | null): PanelState {
         (t.url === undefined || typeof t.url === "string") &&
         (t.path === undefined || typeof t.path === "string") &&
         (t.line === undefined || (Number.isInteger(t.line) && t.line > 0)) &&
-        (t.seq === undefined || Number.isInteger(t.seq)),
+        (t.seq === undefined || Number.isInteger(t.seq)) &&
+        (t.kind !== "diff" || typeof t.path === "string"),
     );
     const active = tabs.some((t) => t.id === value.active) ? (value.active as string) : (tabs[0]?.id ?? null);
     return { tabs, active };

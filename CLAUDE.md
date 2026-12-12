@@ -249,7 +249,14 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
 - Side panel (`SidePanel.tsx`), beside the chat: a strip of open tabs, like
   a browser's. Review (the Changes panel) and Files open once; terminals and
   browsers as often as the + menu adds them (Ctrl+Shift+` or
-  `/new-terminal`, `/new-browser`). Each thread keeps its own tabs
+  `/new-terminal`, `/new-browser`), and a diff tab once per file
+  (`openDiff`, from Review rows or edit steps in the transcript; the +
+  menu has none). A diff tab (`DiffTab.tsx`) keeps its file as git lists
+  it (the transcript's folder path gets `GitStatus.prefix` in front) and
+  shows the last commit against the disk, asking `git.file` again
+  whenever its answer is gone (a new git status drops a thread's diffs,
+  so it refreshes after each turn). Outside a repository it shows the
+  agents' edits to that file from the transcript. Each thread keeps its own tabs
   (`panelTabs.ts`: `addTab`, `showKind`, `closeTab`, `openUrl`; saved in
   localStorage as `mugen.panel.<threadId>`, checked by `parsePanel`). The top
   bar buttons, `/changes`, `/files`, `/terminal`, `/browser` and Ctrl+` show

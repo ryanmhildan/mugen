@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import {
   ArrowUpRight,
   Bot,
+  FileDiff as FileDiffIcon,
   Brain,
   ChevronRight,
   CircleAlert,
@@ -45,6 +46,8 @@ interface Links {
   index: FileIndex | null;
   openFile?: (ref: FileRef) => void;
   openUrl?: (url: string) => void;
+  /** Opens a file's changes in a diff tab. */
+  openDiff?: (ref: FileRef) => void;
 }
 
 const LinksContext = createContext<Links>({ cwd: "", index: null });
@@ -61,22 +64,24 @@ export function Transcript(props: {
   listen?: Listen;
   onOpenFile?: (ref: FileRef) => void;
   onOpenUrl?: (url: string) => void;
+  onOpenDiff?: (ref: FileRef) => void;
 }) {
   const { events, live, running, cwd } = props;
   const scroller = useRef<HTMLDivElement>(null);
   // The folder's files, listed again after each turn, so inline code naming one becomes a link.
   const turns = useMemo(() => (events ?? []).filter((e) => e.event.kind === "turn_end").length, [events]);
   const index = useFileIndex(cwd, props.onOpenFile ? props.send : undefined, props.listen, turns);
-  const actions = useRef({ openFile: props.onOpenFile, openUrl: props.onOpenUrl });
-  actions.current = { openFile: props.onOpenFile, openUrl: props.onOpenUrl };
+  const actions = useRef({ openFile: props.onOpenFile, openUrl: props.onOpenUrl, openDiff: props.onOpenDiff });
+  actions.current = { openFile: props.onOpenFile, openUrl: props.onOpenUrl, openDiff: props.onOpenDiff };
   const links = useMemo<Links>(
     () => ({
       cwd,
       index,
       openFile: props.onOpenFile && ((ref) => actions.current.openFile?.(ref)),
       openUrl: props.onOpenUrl && ((url) => actions.current.openUrl?.(url)),
+      openDiff: props.onOpenDiff && ((ref) => actions.current.openDiff?.(ref)),
     }),
-    [cwd, index, !props.onOpenFile, !props.onOpenUrl], // eslint-disable-line react-hooks/exhaustive-deps
+    [cwd, index, !props.onOpenFile, !props.onOpenUrl, !props.onOpenDiff], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const { results, permissions, toolIds } = useMemo(() => {
@@ -298,8 +303,9 @@ function ToolRow(props: {
   // Reported changes are the truth; planned ones show until the result arrives.
   const diffs: FileDiff[] = result?.diffs ?? call.diffs ?? [];
   const output = result?.output ?? "";
-  const { openFile } = useContext(LinksContext);
+  const { openFile, openDiff } = useContext(LinksContext);
   const file = openFile && (tool === "read" || tool === "edit") ? toolFile(call, diffs, cwd) : null;
+  const diffFile = openDiff && tool === "edit" && !denied ? toolFile(call, diffs, cwd) : null;
 
   return (
     <details className={`tool ${failed ? "tool--error" : ""} ${denied ? "tool--denied" : ""}`}>
@@ -312,6 +318,20 @@ function ToolRow(props: {
         {!result && !denied && props.running && <Spinner size={10} />}
         {denied && <Badge tone="danger">Blocked</Badge>}
         {failed && <CircleAlert size={13} className="tool__status" />}
+        {diffFile && (
+          <button
+            type="button"
+            className="tool__open"
+            aria-label={`Open the changes to ${diffFile.path} in a tab`}
+            title={`Open the changes to ${diffFile.path} in a tab`}
+            onClick={(e) => {
+              e.preventDefault();
+              openDiff?.({ path: diffFile.path });
+            }}
+          >
+            <FileDiffIcon size={13} />
+          </button>
+        )}
         {file && (
           <button
             type="button"

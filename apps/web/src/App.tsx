@@ -26,7 +26,7 @@ import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials, recentFolders, relativePaths, samePath, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
 import { SidePanel } from "./app/SidePanel.tsx";
-import { activeTab, addTab, loadPanel, openFile, openUrl, savePanel, showKind, type PanelKind, type PanelState } from "./app/panelTabs.ts";
+import { activeTab, addTab, loadPanel, openDiff, openFile, openUrl, savePanel, showKind, type PanelKind, type PanelState } from "./app/panelTabs.ts";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Settings.tsx";
 import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
@@ -667,6 +667,13 @@ function ThreadScreen(props: {
     setTabs((s) => openUrl(s, url));
     onPanelOpen(true);
   };
+  // A diff tab names its file as git lists it: from the repository's root.
+  const openDiffInPanel = (ref: { path: string }) => {
+    const git = props.git;
+    const path = git?.repo ? `${git.prefix ?? ""}${ref.path}` : ref.path;
+    setTabs((s) => openDiff(s, path));
+    onPanelOpen(true);
+  };
   const panelCommand = (name: string, kind: PanelKind, what: string): SlashCommand => ({
     name,
     description: showing === kind ? `Close the ${what}` : `Open the ${what}`,
@@ -762,6 +769,7 @@ function ThreadScreen(props: {
         listen={props.listen}
         onOpenFile={openFileInPanel}
         onOpenUrl={openUrlInPanel}
+        onOpenDiff={openDiffInPanel}
       />
       <Composer
         draft={draft}

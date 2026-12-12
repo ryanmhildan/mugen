@@ -1808,6 +1808,21 @@ body.dragging-tab * {
   text-align: left;
   cursor: pointer;
 }
+.difftab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.difftab__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+}
+.difftab__body > * + * {
+  margin-top: var(--space-3);
+}
 .changes__row {
   display: flex;
   align-items: center;
