@@ -5,6 +5,7 @@ import { IconButton, Kbd, MenuItem, Popover, Spinner } from "../design/component
 import type { Listen } from "../useMugen.ts";
 import { ChangesPanel } from "./ChangesPanel.tsx";
 import DiffTab from "./DiffTab.tsx";
+import { draftPaths, useDrafts } from "./drafts.ts";
 import { getPrefs, setPrefs, usePrefs } from "./prefs.ts";
 import {
   addTab,
@@ -134,6 +135,9 @@ export function SidePanel(props: {
     onState((s) => addTab(s, kind));
   };
 
+  useDrafts();
+  const edits = draftPaths(thread.cwd).length;
+
   const close = (tab: PanelTab) => {
     if (tab.kind === "terminal") send({ t: "terminal.close", terminalId: terminalIdFor(thread.id, tab) });
     if (state.tabs.length === 1) props.onClose();
@@ -193,6 +197,7 @@ export function SidePanel(props: {
             line={tab.line}
             reveal={tab.seq}
             onPath={(path) => onState((s) => updateTab(s, tab.id, { path: path ?? undefined, line: undefined }))}
+            onSaved={() => send({ t: "git.status", threadId: thread.id })}
           />
         );
       case "terminal":
@@ -263,6 +268,7 @@ export function SidePanel(props: {
                 >
                   {KIND_ICONS[tab.kind](13)}
                   <span className="panel__tab-label">{label}</span>
+                  {tab.kind === "files" && edits > 0 && <span className="files__edited" aria-label="Unsaved changes" />}
                 </button>
                 <button type="button" className="panel__tab-close" aria-label={`Close ${label}`} onClick={() => close(tab)}>
                   <X size={12} />

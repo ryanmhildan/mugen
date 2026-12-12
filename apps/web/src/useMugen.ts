@@ -151,10 +151,10 @@ function reducer(state: State, action: Action): State {
 }
 
 /** Messages only the side panel reads. */
-export type PanelMessage = Extract<ServerMessage, { t: "files.list" | "file.content" | "terminal.output" | "terminal.exit" }>;
+export type PanelMessage = Extract<ServerMessage, { t: "files.list" | "file.content" | "file.saved" | "terminal.output" | "terminal.exit" }>;
 export type Listen = (listener: (msg: PanelMessage) => void) => () => void;
 
-const PANEL_MESSAGES = new Set(["files.list", "file.content", "terminal.output", "terminal.exit"]);
+const PANEL_MESSAGES = new Set(["files.list", "file.content", "file.saved", "terminal.output", "terminal.exit"]);
 const isPanelMessage = (msg: ServerMessage): msg is PanelMessage => PANEL_MESSAGES.has(msg.t);
 
 export function useMugen() {

@@ -7,7 +7,7 @@ import { ProviderRegistry } from "./providers/registry.ts";
 import { gitCommit, gitFileDiff, gitStatus } from "./git.ts";
 import { serveStatic } from "./static.ts";
 import { serveAttachment } from "./attachments.ts";
-import { folderFiles, rankFiles, readFolderFile } from "./files.ts";
+import { folderFiles, rankFiles, readFolderFile, writeFolderFile } from "./files.ts";
 import { TerminalHub } from "./terminal.ts";
 import { agentCommands } from "./commands.ts";
 import { chooseFolderNative } from "./folderDialog.ts";
@@ -94,6 +94,14 @@ function handle(ws: WebSocket, msg: ClientMessage, viewer: (msg: ServerMessage) 
       } catch (err) {
         return send(ws, { t: "file.content", cwd: msg.cwd, path: msg.path, text: null, note: err instanceof Error ? err.message : String(err) });
       }
+    case "file.write": {
+      const answer = { t: "file.saved" as const, requestId: msg.requestId, cwd: msg.cwd, path: msg.path };
+      try {
+        return send(ws, { ...answer, ...writeFolderFile(msg.cwd, msg.path, msg.text, msg.version) });
+      } catch (err) {
+        return send(ws, { ...answer, error: err instanceof Error ? err.message : String(err) });
+      }
+    }
     case "terminal.open":
       return void terminals.open(viewer, msg);
     case "terminal.input":

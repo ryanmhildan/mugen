@@ -274,9 +274,20 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   - Files: `files.list` (the same list as @-mentions) as a tree
     (`fileTree.ts`) with a filter; a file is read with `file.read`
     (`readFolderFile`: realpath must stay in the folder, 1 MB cap, no binary)
-    and shown in `design/CodeView.tsx` (CodeMirror 6, read-only, language
-    from `@codemirror/language-data`, colors from `--code-*` tokens). The
-    editor and xterm are lazy chunks. The file shown lives on the tab
+    and shown in `design/CodeView.tsx` (CodeMirror 6, language from
+    `@codemirror/language-data`, colors from `--code-*` tokens). The
+    editor and xterm are lazy chunks. Edit (the pencil) makes it editable;
+    Ctrl+S or Save sends `file.write` (`writeFolderFile`: the file must
+    already exist inside the folder by its realpath, not under `.git`, be
+    UTF-8 now and stay under 1 MB; a file that isn't UTF-8 is shown with
+    `readOnly` and never written). `file.content` carries a `version` (a
+    hash of the bytes) and a save names it, so a file that changed on disk
+    since (an agent's edit) answers `conflict` and the tab offers Overwrite
+    or Discard. Saves keep the file's line endings (`withEol`). Unsaved
+    edits are drafts in memory (`drafts.ts`, per folder and file): they
+    survive the tree, other threads and closing the tab, not a reload, and
+    a dot marks them on the tab, the tree and the path. A save asks for git
+    status again. The file shown lives on the tab
     (`path`, `line`, and `seq`, which each request bumps so the same file
     is read again).
   - Transcript links (`filePaths.ts`): `folderPath` turns a mentioned path

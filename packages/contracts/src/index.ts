@@ -406,8 +406,15 @@ export type ClientMessage =
   | { t: "files.search"; cwd: string; query: string }
   /** Every file of a folder, for the Files panel. */
   | { t: "files.list"; cwd: string }
-  /** One file's text, read-only, for the Files panel. `path` is relative to `cwd`. */
+  /** One file's text, for the Files panel. `path` is relative to `cwd`. */
   | { t: "file.read"; cwd: string; path: string }
+  /**
+   * Save a file edited in the Files panel: only a UTF-8 text file that already
+   * exists inside `cwd` (never in `.git`). With `version` (from file.content or
+   * an earlier file.saved), a file that changed on disk since is not written
+   * and the answer says `conflict`; without it the file is overwritten.
+   */
+  | { t: "file.write"; requestId: string; cwd: string; path: string; text: string; version?: string }
   /**
    * The Terminal panel's shell: started in `cwd` if `terminalId` has none,
    * else joined, with its recent output replayed (marked with `attachId`).
@@ -487,7 +494,13 @@ export type ServerMessage =
   /** Paths relative to `cwd`, with forward slashes, best match first. */
   | { t: "files"; cwd: string; query: string; files: string[] }
   | { t: "files.list"; cwd: string; files: string[]; error?: string }
-  | { t: "file.content"; cwd: string; path: string; text: string | null; note?: string }
+  /**
+   * `version` names the bytes read, for file.write; `readOnly` says why the
+   * file can be shown but not edited (it isn't UTF-8 text).
+   */
+  | { t: "file.content"; cwd: string; path: string; text: string | null; note?: string; version?: string; readOnly?: string }
+  /** The answer to file.write: the new `version` once written, else `conflict` or `error`. */
+  | { t: "file.saved"; requestId: string; cwd: string; path: string; version?: string; conflict?: boolean; error?: string }
   /** Output of a shell; `replayFor` marks the recent output sent to one terminal.open. */
   | { t: "terminal.output"; terminalId: string; data: string; replayFor?: string }
   /** The shell ended, or could not start (`error`). */

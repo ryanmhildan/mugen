@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { git } from "./git.ts";
 
@@ -101,20 +102,62 @@ export const MAX_VIEW_BYTES = 1_000_000;
  * A file of the folder as text, for the Files panel: only inside `cwd`
  * (links that lead out of it included), not too large and not binary.
  */
-export function readFolderFile(cwd: string, path: string): { text: string | null; note?: string } {
+export function readFolderFile(cwd: string, path: string): { text: string | null; note?: string; version?: string; readOnly?: string } {
+  const found = folderFile(cwd, path);
+  if (!found) return { text: null, note: "This file no longer exists." };
+  const stat = statSync(found.full);
+  if (!stat.isFile()) return { text: null, note: "Not a file." };
+  if (stat.size > MAX_VIEW_BYTES) return { text: null, note: "This file is too large to show here." };
+  const bytes = readFileSync(found.full);
+  if (bytes.includes(0)) return { text: null, note: "Binary file." };
+  const text = bytes.toString("utf8");
+  if (!isUtf8(bytes, text)) return { text, version: versionOf(bytes), readOnly: "This file isn't UTF-8 text, so it can't be edited here." };
+  return { text, version: versionOf(bytes) };
+}
+
+/**
+ * Saves a file edited in the Files panel, in place. Only a text file that
+ * already exists inside `cwd` (by its real path), outside `.git`, that is
+ * UTF-8 now and stays under the size the panel shows. With `version`, a file
+ * whose bytes changed since that version was read is left alone (`conflict`).
+ */
+export function writeFolderFile(cwd: string, path: string, text: string, version?: string): { version: string } | { conflict: true } {
+  const found = folderFile(cwd, path);
+  if (!found) throw new Error("This file no longer exists.");
+  if (found.rel.split(sep).includes(".git")) throw new Error("Mugen doesn't edit files inside .git.");
+  const stat = statSync(found.full);
+  if (!stat.isFile()) throw new Error("Not a file.");
+  if (stat.size > MAX_VIEW_BYTES) throw new Error("This file is too large to edit here.");
+  const bytes = Buffer.from(text, "utf8");
+  if (bytes.length > MAX_VIEW_BYTES) throw new Error("This text is too large to save from here.");
+  if (bytes.includes(0)) throw new Error("Text with NUL characters can't be saved here.");
+  const current = readFileSync(found.full);
+  if (current.includes(0) || !isUtf8(current, current.toString("utf8"))) throw new Error("This file isn't UTF-8 text, so Mugen won't change it.");
+  if (version !== undefined && versionOf(current) !== version) return { conflict: true };
+  writeFileSync(found.full, bytes);
+  return { version: versionOf(bytes) };
+}
+
+/** A file's real path when it exists inside `cwd` (links that lead out of it refused); null when it doesn't exist. */
+function folderFile(cwd: string, path: string): { full: string; rel: string } | null {
   const root = realpathSync.native(cwd);
   let full: string;
   try {
     full = realpathSync.native(resolve(cwd, path));
   } catch {
-    return { text: null, note: "This file no longer exists." };
+    return null;
   }
   const rel = relative(root, full);
   if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error("That file is outside the thread's folder.");
-  const stat = statSync(full);
-  if (!stat.isFile()) return { text: null, note: "Not a file." };
-  if (stat.size > MAX_VIEW_BYTES) return { text: null, note: "This file is too large to show here." };
-  const text = readFileSync(full, "utf8");
-  if (text.includes("\0")) return { text: null, note: "Binary file." };
-  return { text };
+  return { full, rel };
+}
+
+/** Names a file's bytes, so a save can tell whether the file changed since it was read. */
+function versionOf(bytes: Buffer): string {
+  return createHash("sha1").update(bytes).digest("hex").slice(0, 16);
+}
+
+/** Whether the bytes are UTF-8: decoding and encoding again gives them back. */
+function isUtf8(bytes: Buffer, text: string): boolean {
+  return Buffer.from(text, "utf8").equals(bytes);
 }
