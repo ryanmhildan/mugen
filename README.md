@@ -59,7 +59,8 @@ reviewed, and Claude Sonnet 5.5 made the change with the research as context.</s
   each other. Merge a thread's commits back with one button, and clean up old
   branches in Settings.
 - **Code, terminals and browsers beside the chat.** A side panel with tabs:
-  the thread's changes, its files with syntax highlighting, as many real
+  the thread's changes, a diff tab for any changed file, its files with
+  syntax highlighting (edit and save them right there), as many real
   shells in the project folder as you need (they keep running while you
   switch threads) and as many browser tabs, for the app the agent is
   building. Press + to add one, as in a browser, and drag tabs to reorder
@@ -237,6 +238,8 @@ it).
 - [x] v0.6.1 release: clickable paths, OpenCode reasoning
 - [x] Open Review files in the Files tab; move side panel tabs
 - [x] v0.6.2 release: Review to Files, tab order, subfolder diffs
+- [x] Diff tabs; edit and save files in the Files tab
+- [x] v0.6.3 release: diff tabs, editing in Files
 - [ ] macOS builds
 - [ ] Remote access with authentication
 
