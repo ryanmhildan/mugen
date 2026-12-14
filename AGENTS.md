@@ -14,36 +14,26 @@ logo. It is not a fork: never copy T3 Code's code, name or branding.
 Talk to the owner in Indonesian. Code, comments, commit messages and docs stay
 in English.
 
-## Where it stands (2026-12-13)
+## Where it stands (2026-12-14)
 
-- Latest published release: **v0.6.3** (diff tabs, editing in the Files tab).
-- On `main`, pushed, CI green, **not released yet** (they make v0.6.4):
-  - `28f6b70` Unsaved Files edits kept in localStorage, so they survive a
-    reload or restart (`apps/web/src/app/drafts.ts`).
-  - `e536d97` Search inside files from the Files tab (`files.grep`,
-    `apps/server/src/grep.ts`, `apps/web/src/app/findInFiles.ts`).
-  - `aa0bbc1` Add, rename and delete files and folders in the Files tree;
-    deletes go to the system trash (`files.change`,
-    `apps/server/src/trash.ts`, `apps/web/src/app/TreeRows.tsx`). Also fixed:
-    tracked files deleted from disk no longer show in Files or @-mentions,
-    and files inside a folder are indented past the folder's icon.
+- Latest published release: **v0.6.4** (`c26c34b`; search inside files,
+  add/rename/delete files and folders to system trash, unsaved Files edits
+  survive reloads and restarts). CI and Release workflows green; all 6
+  assets published.
+- Nothing unreleased on `main`.
 
 ## What to do next, in order
 
-1. **Release v0.6.4** with the three changes above (steps below). In the
-   release notes, drop the known limitation "Unsaved edits in Files are kept
-   only while Mugen runs" from the v0.6.3 notes: it is fixed. Mention that
-   deleting from the Files tab goes to the Recycle Bin / Trash.
-2. **Ctrl+Shift+F**: open the Files tab straight in "Search inside files"
+1. **Ctrl+Shift+F**: open the Files tab straight in "Search inside files"
    mode with the search box focused, like an editor. Shortcuts live in
    `App.tsx` / `SidePanel.tsx`; the panel state is in `panelTabs.ts`.
-3. **macOS build**: a macOS runner in `.github/workflows/release.yml`
+2. **macOS build**: a macOS runner in `.github/workflows/release.yml`
    (unsigned `.dmg`/`.zip`, `latest-mac.yml` for the updater). It can't be
    tested on the owner's Windows machine, so say so plainly.
-4. **Real tests of Grok Build and Muse Code** (`providers/acp-agents.ts`):
+3. **Real tests of Grok Build and Muse Code** (`providers/acp-agents.ts`):
    only checked against `test/fixtures/fake-acp-agent.mjs` so far. Needs the
    owner to install the CLI and sign in, and uses their quota: ask first.
-5. Later: test the `.deb` in WSL; remote access (it needs authentication
+4. Later: test the `.deb` in WSL; remote access (it needs authentication
    before the server listens beyond 127.0.0.1).
 
 Housekeeping the owner does themself: remove `C:\workspace\kiro.txt` (left by
