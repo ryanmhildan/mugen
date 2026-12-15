@@ -24,6 +24,8 @@ export interface PanelTab {
   line?: number;
   /** Counts requests to show a file, so asking for the same one again still shows it. */
   seq?: number;
+  /** Counts requests to search inside files (Ctrl+Shift+F); transient, not saved. */
+  find?: number;
 }
 
 export interface PanelState {
@@ -120,9 +122,32 @@ export function openFile(state: PanelState, path: string, line?: number): PanelS
     ...shown,
     tabs: shown.tabs.map((t) => {
       if (t.id !== id) return t;
-      const { line: _old, ...rest } = t;
+      const { line: _old, find: _find, ...rest } = t;
       return { ...rest, path, ...(line ? { line } : {}), seq: (t.seq ?? 0) + 1 };
     }),
+  };
+}
+
+/** Shows the Files tab in "Search inside files" mode, leaving any open file behind. */
+export function openSearch(state: PanelState): PanelState {
+  const shown = showKind(state, "files");
+  const id = shown.active!;
+  return {
+    ...shown,
+    tabs: shown.tabs.map((t) => {
+      if (t.id !== id) return t;
+      const { path: _path, line: _line, ...rest } = t;
+      return { ...rest, find: (t.find ?? 0) + 1 };
+    }),
+  };
+}
+
+/** Clears transient search-focus requests (when closing or saving the panel). */
+export function clearFind(state: PanelState): PanelState {
+  if (!state.tabs.some((t) => t.find !== undefined)) return state;
+  return {
+    ...state,
+    tabs: state.tabs.map(({ find: _find, ...t }) => t),
   };
 }
 
@@ -175,19 +200,21 @@ const KINDS: ReadonlySet<string> = new Set(["review", "files", "terminal", "brow
 export function parsePanel(raw: string | null): PanelState {
   try {
     const value = JSON.parse(raw ?? "") as Partial<PanelState>;
-    const tabs = (Array.isArray(value.tabs) ? value.tabs : []).filter(
-      (t): t is PanelTab =>
-        !!t &&
-        typeof t.id === "string" &&
-        KINDS.has(t.kind) &&
-        Number.isInteger(t.n) &&
-        t.n > 0 &&
-        (t.url === undefined || typeof t.url === "string") &&
-        (t.path === undefined || typeof t.path === "string") &&
-        (t.line === undefined || (Number.isInteger(t.line) && t.line > 0)) &&
-        (t.seq === undefined || Number.isInteger(t.seq)) &&
-        (t.kind !== "diff" || typeof t.path === "string"),
-    );
+    const tabs = (Array.isArray(value.tabs) ? value.tabs : [])
+      .filter(
+        (t): t is PanelTab =>
+          !!t &&
+          typeof t.id === "string" &&
+          KINDS.has(t.kind) &&
+          Number.isInteger(t.n) &&
+          t.n > 0 &&
+          (t.url === undefined || typeof t.url === "string") &&
+          (t.path === undefined || typeof t.path === "string") &&
+          (t.line === undefined || (Number.isInteger(t.line) && t.line > 0)) &&
+          (t.seq === undefined || Number.isInteger(t.seq)) &&
+          (t.kind !== "diff" || typeof t.path === "string"),
+      )
+      .map(({ find: _find, ...t }) => t);
     const active = tabs.some((t) => t.id === value.active) ? (value.active as string) : (tabs[0]?.id ?? null);
     return { tabs, active };
   } catch {
@@ -202,6 +229,6 @@ export function loadPanel(threadId: string): PanelState {
 }
 
 export function savePanel(threadId: string, state: PanelState): void {
-  if (state.tabs.length) localStorage.setItem(storageKey(threadId), JSON.stringify(state));
+  if (state.tabs.length) localStorage.setItem(storageKey(threadId), JSON.stringify(clearFind(state)));
   else localStorage.removeItem(storageKey(threadId));
 }

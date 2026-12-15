@@ -72,6 +72,14 @@ export default function TerminalTab(props: {
     });
     const f = new FitAddon();
     t.loadAddon(f);
+    // Let Mugen's side-panel shortcuts pass through instead of sending control bytes to the shell.
+    t.attachCustomKeyEventHandler((e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        if (e.code === "Backquote") return false;
+        if (e.shiftKey && e.key.toLowerCase() === "f") return false;
+      }
+      return true;
+    });
     t.open(host.current);
     term.current = t;
     fit.current = f;

@@ -196,6 +196,7 @@ export function SidePanel(props: {
             path={tab.path}
             line={tab.line}
             reveal={tab.seq}
+            find={tab.find}
             onPath={(path) => onState((s) => updateTab(s, tab.id, { path: path ?? undefined, line: undefined }))}
             onOpen={(path, line) => onState((s) => openFile(s, path, line))}
             onChanged={() => send({ t: "git.status", threadId: thread.id })}

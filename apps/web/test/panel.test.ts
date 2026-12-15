@@ -6,10 +6,13 @@ import {
   EMPTY_PANEL,
   activeTab,
   addTab,
+  clearFind,
   closeTab,
   dropTarget,
   moveTab,
   openDiff,
+  openFile,
+  openSearch,
   openUrl,
   parsePanel,
   shiftTab,
@@ -152,4 +155,22 @@ test("openDiff opens one tab per file, named after the file", () => {
   assert.deepEqual(parsePanel(JSON.stringify(two)), two);
   // A diff tab without its file is dropped.
   assert.deepEqual(parsePanel(JSON.stringify({ tabs: [{ id: "diff-1", kind: "diff", n: 1 }] })).tabs, []);
+});
+
+test("openSearch opens Files for searching, clears any open file, and find is not kept across reloads", () => {
+  const first = openSearch(EMPTY_PANEL);
+  assert.deepEqual(first, { tabs: [{ id: "files-1", kind: "files", n: 1, find: 1 }], active: "files-1" });
+  // Asking again bumps find so the search box focuses again.
+  const again = openSearch(first);
+  assert.equal(again.tabs[0]?.find, 2);
+  // Leaving an open file behind clears path and line, and opening a file clears find.
+  const viewing = openFile(addTab(EMPTY_PANEL, "review"), "src/App.tsx", 12);
+  const searched = openSearch(viewing);
+  assert.equal(searched.active, "files-1");
+  assert.deepEqual(searched.tabs[1], { id: "files-1", kind: "files", n: 1, seq: 1, find: 1 });
+  assert.equal(openFile(searched, "README.md").tabs[1]?.find, undefined);
+  // clearFind and parsePanel both drop the transient find counter.
+  assert.equal(clearFind(searched).tabs[1]?.find, undefined);
+  assert.equal(clearFind(viewing), viewing);
+  assert.equal(parsePanel(JSON.stringify(searched)).tabs[1]?.find, undefined);
 });

@@ -54,6 +54,8 @@ export default function FilesTab(props: {
   line?: number;
   /** Changes on every request to show a file, so it is read again and the line shown again. */
   reveal?: number;
+  /** Changes on every Ctrl+Shift+F request: switches to "Search inside files" and focuses the search box. */
+  find?: number;
   onPath: (path: string | null) => void;
   /** Shows a file at a line, for search results. */
   onOpen?: (path: string, line?: number) => void;
@@ -73,13 +75,15 @@ export default function FilesTab(props: {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<{ path: string; conflict: boolean; note: string } | null>(null);
   const pending = useRef<{ id: string; cwd: string; path: string; text: string } | null>(null);
-  const [inside, setInside] = useState(false);
+  const [inside, setInside] = useState(Boolean(props.find));
   const [needle, setNeedle] = useState("");
   const [matchCase, setMatchCase] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
   const [searching, setSearching] = useState(false);
   const grepId = useRef<string | null>(null);
   const searchBox = useRef<HTMLInputElement>(null);
+  const lastFind = useRef(0);
+  const focusFind = useRef(false);
   const [naming, setNaming] = useState<Naming | null>(null);
   const [changing, setChanging] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
@@ -223,6 +227,25 @@ export default function FilesTab(props: {
       change({ op: "delete", path: p });
     },
   };
+
+  // Ctrl+Shift+F: enter "Search inside files" and focus the search box.
+  useEffect(() => {
+    if (!props.find) {
+      lastFind.current = 0;
+      return;
+    }
+    if (props.find === lastFind.current) return;
+    lastFind.current = props.find;
+    focusFind.current = true;
+    setInside(true);
+    setNaming(null);
+  }, [props.find]);
+  useEffect(() => {
+    if (!focusFind.current || path || !inside) return;
+    focusFind.current = false;
+    searchBox.current?.focus();
+    searchBox.current?.select();
+  }, [props.find, path, inside]);
 
   const grep = () => {
     if (!inside || needle.trim().length < MIN_QUERY) {
@@ -421,7 +444,13 @@ export default function FilesTab(props: {
             </IconButton>
           </>
         )}
-        <IconButton label="Search inside files" size="sm" aria-pressed={inside} onClick={lookInside}>
+        <IconButton
+          label="Search inside files (Ctrl+Shift+F)"
+          size="sm"
+          aria-pressed={inside}
+          aria-keyshortcuts="Control+Shift+F"
+          onClick={lookInside}
+        >
           <TextSearch size={14} />
         </IconButton>
         {changing ? (

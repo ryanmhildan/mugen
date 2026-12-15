@@ -273,7 +273,10 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
   replies (`files.list`, `file.content`, `terminal.*`) skip the reducer:
   `useMugen().listen` hands them to the tab that asked.
   - Files: `files.list` (the same list as @-mentions) as a tree
-    (`fileTree.ts`) with a filter. "Search inside files" turns the filter
+    (`fileTree.ts`) with a filter. "Search inside files" (or Ctrl+Shift+F,
+    via `openSearch` in `panelTabs.ts`, which opens Files, leaves any open
+    file and bumps a transient `find` counter stripped by `clearFind` /
+    `parsePanel` so reloads don't steal focus) turns the filter
     into a text search (`files.grep` → `files.found`, `grep.ts`): plain
     text, case ignored unless Match case, at least 2 characters, sent
     250 ms after typing stops. In a repository `git grep -n -z -I
@@ -346,7 +349,9 @@ Data lives in `~/.mugen/mugen.db` (override with `MUGEN_HOME`).
     last 256 KB of output replayed (`replayFor`). It ends when its tab is
     closed (`terminal.close`), on its own exit, with the thread
     (`closeWhere("thread:<id>:")`) or with the server.
-    xterm takes its colors from `--term-*` tokens and follows the theme.
+    xterm takes its colors from `--term-*` tokens and follows the theme, and
+    lets Mugen's side-panel shortcuts (Ctrl+`, Ctrl+Shift+`, Ctrl+Shift+F)
+    pass through instead of sending control bytes.
     Local addresses it prints (`localUrls`, `urls.ts`) offer "Open in
     Browser", which fills an empty browser tab or adds one.
   - Browser: in the desktop app an Electron `<webview>` in its own session

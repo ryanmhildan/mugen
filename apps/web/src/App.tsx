@@ -26,7 +26,7 @@ import { Transcript } from "./app/Transcript.tsx";
 import { folderName, initials, recentFolders, relativePaths, samePath, threadProject } from "./app/format.ts";
 import { PermissionCard } from "./app/PermissionCard.tsx";
 import { SidePanel } from "./app/SidePanel.tsx";
-import { activeTab, addTab, loadPanel, openDiff, openFile, openUrl, savePanel, showKind, type PanelKind, type PanelState } from "./app/panelTabs.ts";
+import { activeTab, addTab, clearFind, loadPanel, openDiff, openFile, openSearch, openUrl, savePanel, showKind, type PanelKind, type PanelState } from "./app/panelTabs.ts";
 import { ProvidersContext, useProviders } from "./app/providers.ts";
 import { SettingsScreen, sectionFromHash, type SettingsSection } from "./app/Settings.tsx";
 import { getPrefs, useApplyPrefs, usePrefs } from "./app/prefs.ts";
@@ -645,17 +645,25 @@ function ThreadScreen(props: {
       }),
     [thread.id],
   );
+  const closePanel = () => {
+    setTabs(clearFind);
+    onPanelOpen(false);
+  };
   /** The kind of tab showing, when the panel is open. */
   const showing = panelOpen ? activeTab(tabs)?.kind : undefined;
   /** Shows a kind of tab (adding one if the thread has none), or closes the panel when it is showing. */
   const togglePanel = (kind: PanelKind) => {
-    if (showing === kind) return onPanelOpen(false);
+    if (showing === kind) return closePanel();
     if (kind === "review") send({ t: "git.status", threadId: thread.id });
     setTabs((s) => showKind(s, kind));
     onPanelOpen(true);
   };
   const newTab = (kind: PanelKind) => {
     setTabs((s) => addTab(s, kind));
+    onPanelOpen(true);
+  };
+  const searchFiles = () => {
+    setTabs(openSearch);
     onPanelOpen(true);
   };
   // Links in the transcript: a file opens in Files, a local page in a Browser tab.
@@ -680,15 +688,21 @@ function ThreadScreen(props: {
     tag: "Mugen",
     run: () => togglePanel(kind),
   });
-  // Ctrl+` shows and hides the terminal, Ctrl+Shift+` opens another, as in code editors.
-  const keys = useRef({ togglePanel, newTab });
-  keys.current = { togglePanel, newTab };
+  // Ctrl+` shows and hides the terminal, Ctrl+Shift+` opens another, Ctrl+Shift+F searches inside files.
+  const keys = useRef({ togglePanel, newTab, searchFiles });
+  keys.current = { togglePanel, newTab, searchFiles };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Backquote" && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.code === "Backquote") {
         e.preventDefault();
+        if (e.repeat) return;
         if (e.shiftKey) keys.current.newTab("terminal");
         else keys.current.togglePanel("terminal");
+      } else if (e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        if (e.repeat) return;
+        keys.current.searchFiles();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -837,7 +851,7 @@ function ThreadScreen(props: {
         thread={thread}
         state={tabs}
         onState={setTabs}
-        onClose={() => onPanelOpen(false)}
+        onClose={closePanel}
         events={props.events}
         git={props.git}
         gitFiles={props.gitFiles}
